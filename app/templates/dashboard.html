@@ -47,8 +47,14 @@
         <summary>By Skill{% if picked %} ({{ picked|length }}){% endif %}</summary>
 
         <div class="dropdown">
+          <input type="search" id="skill-filter-search" onchange="event.stopPropagation()"
+                 placeholder="Search skills..."
+                 aria-label="Search skills"
+                 autocomplete="off">
+          <p id="skill-search-empty" class="muted" hidden>No skills found.</p>
           {# All catalog skills (Everyone) or only my skills (My Profile), under category headings #}
           {% for category_name, skill_names in skill_groups %}
+            <div class="skill-search-group">
             <strong class="category-title">{{ category_name }}</strong>
             {% for skill in skill_names %}
               <label>
@@ -57,6 +63,7 @@
                 {{ skill }}
               </label>
             {% endfor %}
+            </div>
           {% else %}
             <p class="muted">No skills on your profile yet.</p>
           {% endfor %}
@@ -107,6 +114,32 @@
   {% endfor %}
 
   <script>
+    // Search only changes what is visible. Checked skills remain selected.
+    const search = document.getElementById("skill-filter-search");
+    const groups = document.querySelectorAll(".skill-search-group");
+    const empty = document.getElementById("skill-search-empty");
+
+    search.addEventListener("input", function () {
+      const query = search.value.trim().toLowerCase();
+      let visibleCount = 0;
+
+      groups.forEach(function (group) {
+        let groupCount = 0;
+        group.querySelectorAll("label").forEach(function (label) {
+          const checkbox = label.querySelector("input[type=checkbox]");
+          const matches = checkbox.value.toLowerCase().includes(query);
+          label.hidden = !matches;
+          label.style.display = matches ? "" : "none";
+          if (matches) groupCount++;
+        });
+        group.hidden = groupCount === 0;
+        group.style.display = groupCount ? "" : "none";
+        visibleCount += groupCount;
+      });
+
+      empty.hidden = visibleCount !== 0;
+    });
+
     // Close the By Skill dropdown when the user clicks anywhere outside it
     const filter = document.querySelector(".filter");
     document.addEventListener("click", function (event) {
