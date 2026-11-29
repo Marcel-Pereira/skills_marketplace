@@ -1,24 +1,31 @@
 {% extends "base.html" %}
-{% from "_macros.html" import signed_in_nav %}
+{% from "_macros.html" import signed_in_nav, form_token_field %}
 {% block title %}Chat with {{ name }}{% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
 {% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
 {% block content %}
+  {# Lesson requests and "did it happen?" questions stay pinned at the top while I scroll #}
+  {% include "_lesson_prompts.html" %}
+
   <p><a href="{{ url_for('main.messages') }}">← All messages</a></p>
   <h1>{{ name }}</h1>
-  <p><a class="button secondary" href="{{ url_for('lessons.book', teacher_id=other_user.id) }}">Book a lesson</a></p>
+  <p><a class="button secondary" href="{{ url_for('lessons.new_request', other_id=other_user.id) }}">Request a lesson</a></p>
 
   {# My messages sit on the right in dark, theirs on the left in grey #}
   <div class="chat">
     {% for message in conversation %}
-      <p class="message {{ 'mine' if message.sender == 'You' }}">{{ message.text }}</p>
+      <p class="message {{ 'mine' if message.sender_id == current_user.id }}">
+        {{ message.body }}
+        <time class="message-time" datetime="{{ message.created_at.isoformat() }}Z">{{ message.created_at.strftime('%d %b %H:%M') }} UTC</time>
+      </p>
     {% else %}
       <p class="muted">Say hi to {{ name }} and tell them what you'd like to learn or share.</p>
     {% endfor %}
   </div>
 
   <form method="post" class="send">
-    <input name="text" placeholder="Write a message" required autocomplete="off">
+    {{ form_token_field() }}
+    <input name="text" placeholder="Write a message" value="{{ draft }}" maxlength="{{ max_length }}" required autocomplete="off">
     <button>Send</button>
   </form>
 {% endblock %}

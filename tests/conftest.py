@@ -3,6 +3,7 @@ import pytest
 from app import create_app, db
 from app.models import Listing, User
 from app.seed import seed_skills
+from lesson_helpers import add_people
 
 
 @pytest.fixture
@@ -55,6 +56,12 @@ def user_id(app, user_data):
         db.session.add(user)
         db.session.commit()
         return user.id
+
+
+@pytest.fixture
+def people(app, user_id):
+    """The signed-in test user plus a teacher and an outsider (see lesson_helpers.add_people)."""
+    return add_people(app, user_id)
 
 
 @pytest.fixture

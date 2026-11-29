@@ -18,6 +18,10 @@ def create_app(test_config=None):
     db.init_app(app)
     login_manager.init_app(app)
 
+    # Templates call {{ form_token() }} inside every form that changes data (see security.py).
+    from app.security import get_form_token
+    app.add_template_global(get_form_token, "form_token")
+
     from app.routes import main
     app.register_blueprint(main)
 

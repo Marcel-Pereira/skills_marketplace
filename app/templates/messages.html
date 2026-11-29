@@ -6,11 +6,13 @@
 {% block content %}
   <h1>Messages</h1>
 
-  {# Only chats with at least one message are listed; the last message is shown as a preview #}
-  {% for name, conversation in conversations.items() if conversation %}
-    <a class="card conversation" href="{{ url_for('main.chat', name=name) }}">
-      <h3>{{ name }}</h3>
-      <p class="muted">{{ conversation[-1].sender }}: {{ conversation[-1].text }}</p>
+  {# One card per person I have exchanged messages with, newest conversation first.
+     The newest message is shown as a preview. #}
+  {% for conversation in conversations %}
+    {% set last = conversation.last_message %}
+    <a class="card conversation" href="{{ url_for('main.chat', name=conversation.other_user.username) }}">
+      <h3>{{ conversation.other_user.username }}</h3>
+      <p class="muted">{{ 'You' if last.sender_id == current_user.id else conversation.other_user.username }}: {{ last.body | truncate(80) }}</p>
     </a>
   {% else %}
     <p class="muted">No chats yet. Press Connect on someone in the <a href="{{ url_for('main.dashboard') }}">dashboard</a> to start one.</p>

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import signed_in_nav, form_token_field %}
+{% block title %}Request a lesson{% endblock %}
+{% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
+{% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
+{% block content %}
+  <div class="lessons-page">
+    <p><a href="{{ url_for('main.chat', name=other.username) }}">Back to chat</a></p>
+    <h1>Request a lesson with {{ other.username }}</h1>
+    <p>Agree on a time with {{ other.username }} in the chat first, then send the request. Nothing is reserved yet: if {{ other.username }} accepts, one point of the learner is reserved until the lesson is confirmed.</p>
+
+    {% if learn_skills or teach_skills %}
+      <form method="post" class="stack lesson-booking">
+        {{ form_token_field() }}
+        <input type="hidden" name="booking_key" value="{{ booking_key }}">
+        <label for="lesson-skill">Skill
+          <select id="lesson-skill" name="option" required>
+            <option value="">Choose a skill</option>
+            {# The value starts with the role: "learn:<id>" means I am the learner, "teach:<id>" that I am the teacher #}
+            {% if learn_skills %}
+              <optgroup label="Learn from {{ other.username }}">
+                {% for skill in learn_skills %}
+                  <option value="learn:{{ skill.id }}" {% if values.option == 'learn:' ~ skill.id %}selected{% endif %}>{{ skill.name }} ({{ skill.category.name }})</option>
+                {% endfor %}
+              </optgroup>
+            {% endif %}
+            {% if teach_skills %}
+              <optgroup label="Teach {{ other.username }}">
+                {% for skill in teach_skills %}
+                  <option value="teach:{{ skill.id }}" {% if values.option == 'teach:' ~ skill.id %}selected{% endif %}>{{ skill.name }} ({{ skill.category.name }})</option>
+                {% endfor %}
+              </optgroup>
+            {% endif %}
+          </select>
+        </label>
+        <label for="lesson-time">Date and time in UTC
+          <input id="lesson-time" name="scheduled_at" type="datetime-local" value="{{ values.scheduled_at }}" min="{{ min_time }}" required aria-describedby="lesson-time-help">
+        </label>
+        <p class="muted" id="lesson-time-help">Enter the agreed time in Coordinated Universal Time (UTC).</p>
+        <button type="submit">Send request</button>
+      </form>
+    {% endif %}
+
+    {# Explain why a group of skills is missing, so nobody wonders where it went #}
+    {% if not learn_skills %}
+      {% if current_user.available_points < 1 %}
+        <p>You need one available point to ask {{ other.username }} to teach you. Teach a lesson to earn a point, or cancel a lesson that nobody has confirmed.</p>
+      {% else %}
+        <p>{{ other.username }} has no teaching skills listed yet.</p>
+      {% endif %}
+    {% endif %}
+    {% if not teach_skills %}
+      <p>You have no teaching skills listed yet, so you can't offer to teach {{ other.username }}. <a href="{{ url_for('main.profile') }}">Add one in your profile.</a></p>
+    {% endif %}
+    <p><a href="{{ url_for('lessons.index') }}">View your lessons</a></p>
+  </div>
+{% endblock %}
