@@ -1,0 +1,30 @@
+services:
+  web:
+    build: .
+    ports:
+      - "5001:5001"
+    environment:
+      DATABASE_URL: "postgresql+psycopg://skills_user:skills_password@db:5432/skills"
+    # Load the skill catalog (safe to repeat), then start the app.
+    command: sh -c "flask --app app seed && python run.py"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: "skills"
+      POSTGRES_USER: "skills_user"
+      POSTGRES_PASSWORD: "skills_password"
+    # Keeps accounts and listings when the containers are removed and started again.
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    # The web container waits until Postgres answers before it starts.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skills_user -d skills"]
+      interval: 2s
+      retries: 15
+
+volumes:
+  db_data:
