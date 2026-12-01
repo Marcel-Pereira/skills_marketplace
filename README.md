@@ -111,9 +111,13 @@ activation, use `.\.venv\Scripts\python.exe -m pytest tests/test_screens.py`.
 ## Run with Docker
 
 ```bash
-docker build -t skills-marketplace .
-docker run -p 5001:5001 skills-marketplace
+docker compose up --build
 ```
+
+This starts two containers: the app and a Postgres database. The app waits for the
+database, loads the skill catalog, then runs on http://127.0.0.1:5001. Accounts are kept
+in a Docker volume, so they survive `docker compose down`. To start over with an empty
+database, run `docker compose down -v`.
 
 ## Layout
 
