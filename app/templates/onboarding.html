@@ -1,6 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import chip_picker %}
+{% from "_macros.html" import chip_picker, signed_in_nav %}
 {% block title %}Get started{% endblock %}
+{# Same menu as the other signed-in pages, so people can sign out or skip ahead during onboarding #}
+{% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
+{% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
 {% block content %}
   <p class="muted">Step {{ step }} of 2</p>
   <h1>{{ question }}</h1>

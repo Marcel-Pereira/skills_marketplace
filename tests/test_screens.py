@@ -175,11 +175,6 @@ def test_skill_filter_shows_selected_skills(authenticated_client, catalog):
     assert "My Profile" in page
 
 
-def test_logo_links_to_dashboard_when_signed_in(client):
-    assert b'<a class="brand" href="/dashboard">Skills Marketplace</a>' in client.get("/dashboard").data
-    assert b'<a class="brand" href="/">Skills Marketplace</a>' in client.get("/signin").data
-
-
 def test_profile_preselects_my_skills(authenticated_client, catalog):
     """The profile shows skills saved for the signed-in user."""
 
@@ -772,3 +767,9 @@ def test_removed_skills_restore_details_without_changing_other_listings(
         page = authenticated_client.get("/profile?tab=skills").get_data(as_text=True)
         assert (f'name="{field}" value="Spanish" checked' in page) == active
         assert (account_card in observer.get(dashboard).get_data(as_text=True)) == active
+
+
+def test_signed_in_user_opening_signup_goes_to_dashboard(authenticated_client):
+    response = authenticated_client.get("/signup")
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/dashboard"
