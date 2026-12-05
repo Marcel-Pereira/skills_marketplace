@@ -50,23 +50,37 @@
     <form method="get" class="skill-filter" onchange="this.submit()">
       <input type="hidden" name="mode" value="{{ mode }}">
       <input type="hidden" name="filter" value="{{ filter_mode }}">  {# keep Everyone / My Profile #}
+      {# Keep the dropdown's open/closed state after submission. #}
+      <input type="hidden" name="open" value="{{ '1' if filter_open else '0' }}">
 
-      <details class="filter" {% if picked %}open{% endif %}>
+      <details class="filter" {% if filter_open %}open{% endif %}>
         <summary>By Skill{% if picked %} ({{ picked|length }}){% endif %}</summary>
 
         <div class="dropdown">
-          {# All catalog skills (Everyone) or only my skills (My Profile), under category headings #}
-          {% for category_name, skill_names in skill_groups %}
-            <strong class="category-title">{{ category_name }}</strong>
-            {% for skill in skill_names %}
-              <label>
-                <input type="checkbox" name="skill" value="{{ skill }}"
-                       {% if skill in picked %}checked{% endif %}>
-                {{ skill }}
-              </label>
-            {% endfor %}
+          {# Enter would submit the form through the first "remove skill" chip and drop a picked skill #}
+          <input type="search" id="skill-filter-search" onchange="event.stopPropagation()"
+                 onkeydown="if (event.key === 'Enter') event.preventDefault()"
+                 placeholder="Search skills..."
+                 aria-label="Search skills"
+                 autocomplete="off">
+          <p id="skill-search-empty" class="muted" hidden>No skills found.</p>
+          {# Available skills and people counts, limited to my skills in My Profile. #}
+          {% for category_name, skills in skill_groups %}
+            <div class="skill-search-group">
+              <strong class="category-title">{{ category_name }}</strong>
+              {% for skill, count in skills %}
+                <label>
+                  <input type="checkbox" name="skill" value="{{ skill }}"
+                         {% if skill in picked %}checked{% endif %}>
+                  {{ skill }} <span class="skill-count">{{ '99+' if count > 99 else count }}</span>
+                </label>
+              {% endfor %}
+            </div>
           {% else %}
-            <p class="muted">No skills on your profile yet.</p>
+            {# My Profile: either I have no skills saved, or nobody else has any of mine #}
+            {% if filter_mode != 'profile' %}<p class="muted">No skills available.</p>
+            {% elif not my_skills %}<p class="muted">No skills on your profile yet.</p>
+            {% else %}<p class="muted">No one matches your profile skills yet.</p>{% endif %}
           {% endfor %}
         </div>
       </details>
@@ -115,10 +129,53 @@
   {% endfor %}
 
   <script>
-    // Close the By Skill dropdown when the user clicks anywhere outside it
     const filter = document.querySelector(".filter");
+    const form = filter.closest("form");
+    const openState = form.elements.namedItem("open");
+
+    function rememberFilterState() {
+      openState.value = filter.open ? "1" : "0";
+    }
+
+    filter.addEventListener("toggle", rememberFilterState);
+    form.addEventListener("submit", rememberFilterState);
+    // Capture checkbox changes before the form's onchange handler submits it.
+    form.addEventListener("change", rememberFilterState, true);
+
+    // Search only changes what is visible. Checked skills remain selected.
+    const search = document.getElementById("skill-filter-search");
+    const groups = document.querySelectorAll(".skill-search-group");
+    const empty = document.getElementById("skill-search-empty");
+
+    // Keep Enter in search from submitting the first Remove button.
+    search.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") event.preventDefault();
+    });
+
+    search.addEventListener("input", function () {
+      const query = search.value.trim().toLowerCase();
+      let visibleCount = 0;
+
+      groups.forEach(function (group) {
+        let groupCount = 0;
+        group.querySelectorAll("label").forEach(function (label) {
+          const checkbox = label.querySelector("input[type=checkbox]");
+          const matches = checkbox.value.toLowerCase().includes(query);
+          label.hidden = !matches;
+          label.style.display = matches ? "" : "none";
+          if (matches) groupCount++;
+        });
+        group.hidden = groupCount === 0;
+        group.style.display = groupCount ? "" : "none";
+        visibleCount += groupCount;
+      });
+
+      empty.hidden = visibleCount !== 0;
+    });
+
+    // Keep chip removals in the current state; close when clicking outside the controls.
     document.addEventListener("click", function (event) {
-      if (!filter.contains(event.target)) filter.open = false;
+      if (!form.contains(event.target)) filter.open = false;
     });
   </script>
 </div>
