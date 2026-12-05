@@ -297,3 +297,24 @@ def test_unknown_section_does_not_save_any_profile_or_skills(
     assert profile_values(app, user_id) == saved_profile
     assert saved_skills("learn") == sample_skills["learns"]
     assert saved_skills("teach") == sample_skills["teaches"]
+
+
+def test_account_without_security_question_can_save_other_sections(app, authenticated_client, user_id):
+    """Accounts made before security questions existed can still save their bio."""
+    with app.app_context():
+        user = db.session.get(User, user_id)
+        user.security_question_id = None
+        user.security_answer_hash = None
+        db.session.commit()
+
+    page = authenticated_client.get("/profile?tab=details").get_data(as_text=True)
+    assert '<option value="" selected>Not set</option>' in page
+
+    response = authenticated_client.post("/profile?tab=details", data={
+        "section": "details", "bio": "New bio", "date_of_birth": "", "country_code": "",
+        "timezone": "", "security_question_id": "", "security_answer": "",
+        "password": "", "confirm_password": "",
+    })
+    assert response.status_code == 302
+    with app.app_context():
+        assert db.session.get(User, user_id).bio == "New bio"
