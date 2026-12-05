@@ -22,3 +22,12 @@
   .profile .profile-fields { grid-template-columns: minmax(0, 1fr); }
   .profile .profile-age { padding-bottom: 0; }
 }
+
+/* Profile > Skills: one picker at a time, chosen with the Learn / Share switch */
+.profile .view-toggle { position: absolute; opacity: 0; pointer-events: none; }
+.profile .skills-switch { margin: 0 0 16px; }
+.profile-skills:has(#view-learns:checked) .skills-teaches,
+.profile-skills:has(#view-teaches:checked) .skills-learns { display: none; }
+.profile-skills:has(#view-learns:checked) label[for="view-learns"],
+.profile-skills:has(#view-teaches:checked) label[for="view-teaches"] { background: #222; color: #fff; }
+.profile-skills:has(.view-toggle:focus-visible) .skills-switch { outline: 2px solid #222; outline-offset: 2px; }
