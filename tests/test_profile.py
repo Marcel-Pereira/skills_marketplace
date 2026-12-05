@@ -87,7 +87,9 @@ def test_personal_details_tab(authenticated_client, user_data):
     assert 'name="section" value="details"' in page
     assert "About you" in page
     assert "Location and time" in page
-    assert "Save profile" in page
+    assert "Save about you" in page
+    assert "Save location and time" in page
+    assert "Save account" in page
     assert 'name="learns"' not in page
     for field in PROFILE_FIELDS:
         assert f'name="{field}"' in page
@@ -104,7 +106,9 @@ def test_skills_tab_shows_existing_skill_form(authenticated_client, sample_skill
     assert "What do you want to learn?" in page
     assert "What can you share?" in page
     assert 'value="Spanish" checked' in page
-    assert "Save and filter by these" in page
+    assert "Save skills" in page
+    assert "Save and filter by these" not in page
+    assert "data-saved=" in page  # the saved skills the Save button compares against
     assert 'name="bio"' not in page
 
 

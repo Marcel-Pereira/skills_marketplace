@@ -519,6 +519,9 @@ def profile():
             country_options=COUNTRY_OPTIONS, country_codes=COUNTRY_CODES,
             timezone_options=TIMEZONE_OPTIONS, timezone_names=TIMEZONE_NAMES,
             today=date.today().isoformat(),
+            # The saved skills, so the page can tell when the ticked ones differ
+            saved_skills={"learns": get_user_skills(current_user, "learn"),
+                          "teaches": get_user_skills(current_user, "teach")},
             categories=categories, pickers=pickers, min_skills=MIN_SKILLS,
             security_questions=security_questions,
             # Which picker the Learn / Share switch shows (kept after a search or a refused save)
