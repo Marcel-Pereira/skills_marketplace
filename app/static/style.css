@@ -5,6 +5,8 @@ nav .brand { font-weight: bold; color: inherit; text-decoration: none; }
 .signed-in-nav { display: flex; align-items: center; gap: 16px; }
 .signed-in-nav form { margin: 0; }
 .signed-in-nav button { background: none; color: #00e; padding: 0; border-radius: 0; text-decoration: underline; }
+.signed-in-nav a, .signed-in-nav a:visited, .signed-in-nav button { color: #222; }  /* plain dark links, not browser blue/purple */
+.signed-in-nav a.current { font-weight: 700; text-decoration: none; border-bottom: 2px solid #222; }  /* the page you're on */
 .muted { color: #777; }
 
 /* Flash messages (shown at the top of the page after a form is sent).
