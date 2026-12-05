@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import signed_in_nav %}
+{% from "_macros.html" import signed_in_nav, form_token_field %}
 {% block title %}Chat with {{ name }}{% endblock %}
 {% block page_styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/messaging.css') }}">
@@ -8,22 +8,44 @@
 {% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
 {% block content %}
 <div class="chat-page">
+  {# Lesson requests and "did it happen?" questions stay pinned at the top while I scroll #}
+  <div id="live-prompts">{% include "_lesson_prompts.html" %}</div>
+
   <p><a href="{{ url_for('main.messages') }}">← All messages</a></p>
   <h1>{{ name }}</h1>
-  <p><a class="button secondary" href="{{ url_for('lessons.book', teacher_id=other_user.id) }}">Book a lesson</a></p>
+  <p><a class="button secondary" href="{{ url_for('lessons.new_request', other_id=other_user.id) }}">Request a lesson</a></p>
 
   {# My messages sit on the right in dark, theirs on the left in grey #}
-  <div class="chat">
+  <div class="chat" id="live-chat">
     {% for message in conversation %}
-      <p class="message {{ 'mine' if message.sender == 'You' }}">{{ message.text }}</p>
+      <p class="message {{ 'mine' if message.sender_id == current_user.id }}">
+        {{ message.body }}
+        <time class="message-time" datetime="{{ message.created_at.isoformat() }}Z">{{ message.created_at.strftime('%d %b %H:%M') }} UTC</time>
+      </p>
     {% else %}
       <p class="muted">Say hi to {{ name }} and tell them what you'd like to learn or share.</p>
     {% endfor %}
   </div>
 
   <form method="post" class="send">
-    <input name="text" placeholder="Write a message" required autocomplete="off">
+    {{ form_token_field() }}
+    <input name="text" placeholder="Write a message" value="{{ draft }}" maxlength="{{ max_length }}" required autocomplete="off">
     <button>Send</button>
   </form>
+
+  {# Reload only the messages and lesson boxes every 10 seconds, so new messages show up
+     without pressing refresh. The text box is left alone, so typing is never lost. #}
+  <script>
+    setInterval(async function () {
+      if (document.hidden) return;  // skip while the tab is in the background
+      const response = await fetch(window.location.href);
+      if (!response.ok) return;
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      for (const id of ["live-prompts", "live-chat"]) {
+        const fresh = page.getElementById(id);
+        if (fresh) document.getElementById(id).innerHTML = fresh.innerHTML;
+      }
+    }, 10000);
+  </script>
 </div>
 {% endblock %}

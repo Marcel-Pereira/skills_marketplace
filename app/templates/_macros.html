@@ -24,6 +24,13 @@
   <label class="chip"><input type="checkbox" name="{{ name }}" value="{{ skill.name }}" {% if skill.name in picker.selected %}checked{% endif %}>{{ skill.name }}</label>
 {% endmacro %}
 
+{# Available points on the dashboard, linked to the full lesson balance. #}
+{% macro points_balance(user) %}
+  <a class="points-balance" href="{{ url_for('lessons.index') }}">
+    {{ user.available_points }} point{{ 's' if user.available_points != 1 }} available{% if user.reserved_points %} · {{ user.reserved_points }} reserved{% endif %}
+  </a>
+{% endmacro %}
+
 {% macro chip_picker(name, categories, picker) %}
   <div class="chip-picker">
     {# Tells the server this form shows which areas are open, so closed areas drop their skills #}
@@ -65,13 +72,31 @@
 {# Links shown in the nav once someone is signed in #}
 {% macro signed_in_nav(user) %}
   <div class="signed-in-nav">
-    <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
-    <a href="{{ url_for('main.messages') }}">Messages</a>
-    <a href="{{ url_for('lessons.index') }}">Lessons</a>
-    <span class="nav-points">{{ user.points }} point{{ 's' if user.points != 1 }}</span>
-    <a href="{{ url_for('main.profile') }}">Profile</a>
+    {# The section you're on is marked (class current) so it stands out; a chat counts as Messages #}
+    {% set here = request.endpoint or '' %}
+    <a href="{{ url_for('main.dashboard') }}"{% if here == 'main.dashboard' %} class="current"{% endif %}>Dashboard</a>
+    <a href="{{ url_for('main.messages') }}"{% if here in ('main.messages', 'main.chat') %} class="current"{% endif %}>Messages</a>
+    <a href="{{ url_for('lessons.index') }}"{% if here.startswith('lessons.') %} class="current"{% endif %}>Lessons</a>
+    <a href="{{ url_for('main.profile') }}"{% if here == 'main.profile' %} class="current"{% endif %}>Profile</a>
     <form method="post" action="{{ url_for('main.logout') }}">
       <button type="submit">Sign out</button>
     </form>
   </div>
 {% endmacro %}
+
+{# Hidden field with this session's form token. Put it inside every form that changes data;
+   the server refuses forms without it (see app/security.py). #}
+{% macro form_token_field() %}<input type="hidden" name="form_token" value="{{ form_token() }}">{% endmacro %}
+
+{# One button that sends a lesson action: accept, confirm or cancel. The label is the button text.
+   next_url is the page to return to afterwards (the chat sets it; the lessons page does not). #}
+{% macro lesson_action(action, lesson, label, secondary=False, next_url=None) %}
+  <form method="post" action="{{ url_for('lessons.' ~ action, lesson_id=lesson.id) }}">
+    {{ form_token_field() }}
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <button type="submit"{% if secondary %} class="secondary"{% endif %}>{{ label }}</button>
+  </form>
+{% endmacro %}
+
+{# The lesson time, always shown in UTC because that is how times are entered and stored #}
+{% macro lesson_when(lesson) %}<time datetime="{{ lesson.scheduled_at.isoformat() }}Z">{{ lesson.scheduled_at.strftime('%d %B %Y at %H:%M') }}</time> UTC{% endmacro %}
