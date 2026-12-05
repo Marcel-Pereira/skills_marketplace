@@ -146,7 +146,7 @@ def test_picked_skill_stays_available_when_its_last_person_disappears(
 
 @pytest.mark.parametrize("filter_mode, message", [
     ("default", "No skills available."),
-    ("profile", "No one matches your profile skills yet."),
+    ("profile", "No skills on your profile yet."),
 ])
 def test_empty_skill_message_depends_on_primary_filter(
     authenticated_client, catalog, filter_mode, message
@@ -155,6 +155,19 @@ def test_empty_skill_message_depends_on_primary_filter(
     assert page.skills == {}
     assert page.search is not None
     assert message in page.html
+
+
+def test_empty_my_profile_message_when_nobody_shares_my_skills(
+    app, authenticated_client, catalog, user_id
+):
+    with app.app_context():
+        python = Skill.query.filter_by(name="Python").one()
+        db.session.add(Listing(user_id=user_id, skill_id=python.id, type="learn"))
+        db.session.commit()
+
+    page = SkillFilter(authenticated_client.get("/dashboard?filter=profile"))
+    assert page.skills == {}
+    assert "No one matches your profile skills yet." in page.html
 
 
 def test_search_available_for_my_profile(authenticated_client, catalog):
