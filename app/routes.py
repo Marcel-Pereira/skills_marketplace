@@ -222,7 +222,7 @@ def picked_skills(field, categories):
 
 def min_skills_error(skills, purpose):
     """Error message when fewer than MIN_SKILLS were picked, otherwise None.
-    purpose finishes the sentence, e.g. "to learn" or "to teach"."""
+    purpose finishes the sentence, e.g. "to learn" or "to share"."""
     if len(skills) >= MIN_SKILLS:
         return None
     return f"Pick at least {MIN_SKILLS} skills {purpose} (you picked {len(skills)})."
@@ -302,7 +302,7 @@ def onboarding_learn():
 @main.route("/onboarding/teach", methods=["GET", "POST"])
 @login_required
 def onboarding_teach():
-    return onboarding_step(2, "What can you teach?", "teaches", "to teach", "main.dashboard")
+    return onboarding_step(2, "What can you share?", "teaches", "to share", "main.dashboard")
 
 
 # --- Dashboard ---
@@ -425,9 +425,9 @@ def profile():
     The hidden "section" field says which form was sent. The Search button in the skills
     tab re-renders the page without saving or validating.
     """
-    active_tab = request.args.get("tab", "details")
+    active_tab = request.args.get("tab", "skills")
     if active_tab not in ("details", "skills"):
-        active_tab = "details"
+        active_tab = "skills"
     categories = get_categories()
     values = profile_values(current_user)
     account_values = profile_account_values(current_user)
@@ -448,6 +448,8 @@ def profile():
             today=date.today().isoformat(),
             categories=categories, pickers=pickers, min_skills=MIN_SKILLS,
             security_questions=security_questions,
+            # Which picker the Learn / Share switch shows (kept after a search or a refused save)
+            skills_view="teaches" if form and form.get("skills_view") == "teaches" else "learns",
         ), status
 
     if request.method == "POST":
@@ -487,7 +489,7 @@ def profile():
         if request.form.get("action") == "search":
             return render(learns, teaches, searching=True)
 
-        skill_errors = [min_skills_error(learns, "to learn"), min_skills_error(teaches, "to teach")]
+        skill_errors = [min_skills_error(learns, "to learn"), min_skills_error(teaches, "to share")]
         skill_errors = [error for error in skill_errors if error]
         if skill_errors:
             for error in skill_errors:

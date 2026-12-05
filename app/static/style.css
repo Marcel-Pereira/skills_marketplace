@@ -100,6 +100,17 @@ label.chip { cursor: pointer; }
 .mode-switch { display: inline-flex; border: 1px solid #222; border-radius: 6px; overflow: hidden; }
 .mode-switch a { padding: 6px 18px; color: #222; text-decoration: none; }
 .mode-switch a.active { background: #222; color: #fff; }
+.mode-switch label { padding: 6px 18px; color: #222; cursor: pointer; }
+.mode-switch label + label { border-left: 1px solid #222; }  /* a line between the two options */
+
+/* Profile > Skills: one picker at a time, chosen with the Learn / Share switch */
+.view-toggle { position: absolute; opacity: 0; pointer-events: none; }
+.skills-switch { margin: 0 0 16px; }
+.profile-skills:has(#view-learns:checked) .skills-teaches,
+.profile-skills:has(#view-teaches:checked) .skills-learns { display: none; }
+.profile-skills:has(#view-learns:checked) label[for="view-learns"],
+.profile-skills:has(#view-teaches:checked) label[for="view-teaches"] { background: #222; color: #fff; }
+.profile-skills:has(.view-toggle:focus-visible) .skills-switch { outline: 2px solid #222; outline-offset: 2px; }
 
 /* Skills a person shares with me: same dark style as a selected chip */
 .chip.match { background: #222; color: #fff; border-color: #222; }
