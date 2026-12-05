@@ -66,7 +66,7 @@ def test_profile_with_too_few_in_one_list_saves_nothing(authenticated_client, ca
     page = response.data.decode()
 
     assert response.status_code == 400
-    assert "Pick at least 3 skills to teach (you picked 2)" in page
+    assert "Pick at least 3 skills to share (you picked 2)" in page
     assert "to learn (you picked" not in page  # the learn list was fine
     # the valid learn list is not lost, and nothing was saved
     assert 'value="Cooking" checked' in page
@@ -80,7 +80,7 @@ def test_profile_save_and_filter_is_refused_with_too_few(authenticated_client, c
     )
     assert response.status_code == 400  # no redirect to the dashboard
     assert b"to learn (you picked 1)" in response.data
-    assert b"to teach (you picked 1)" in response.data
+    assert b"to share (you picked 1)" in response.data
 
 
 def test_too_few_skills_shows_the_error_as_a_styled_alert(authenticated_client, catalog):
