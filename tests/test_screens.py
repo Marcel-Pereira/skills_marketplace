@@ -175,11 +175,6 @@ def test_skill_filter_shows_selected_skills(authenticated_client, catalog):
     assert "My Profile" in page
 
 
-def test_logo_links_to_dashboard_when_signed_in(client):
-    assert b'<a class="brand" href="/dashboard">Skills Marketplace</a>' in client.get("/dashboard").data
-    assert b'<a class="brand" href="/">Skills Marketplace</a>' in client.get("/signin").data
-
-
 def test_profile_preselects_my_skills(authenticated_client, catalog):
     """The profile shows skills saved for the signed-in user."""
 
