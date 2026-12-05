@@ -157,18 +157,6 @@ def test_empty_skill_message_depends_on_primary_filter(
     assert message in page.html
 
 
-<<<<<<< Updated upstream
-def test_empty_my_profile_message_when_nobody_shares_my_skills(
-    app, authenticated_client, catalog, user_id
-):
-    with app.app_context():
-        python = Skill.query.filter_by(name="Python").one()
-        db.session.add(Listing(user_id=user_id, skill_id=python.id, type="learn"))
-        db.session.commit()
-
-    page = SkillFilter(authenticated_client.get("/dashboard?filter=profile"))
-    assert page.skills == {}
-=======
 @pytest.mark.parametrize("mode", ["learner", "sharer"])
 def test_empty_skill_message_for_profile_without_matches(
     authenticated_client, catalog, mode
@@ -184,7 +172,6 @@ def test_empty_skill_message_for_profile_without_matches(
     ))
     assert page.skills == {}
     assert page.search is not None
->>>>>>> Stashed changes
     assert "No one matches your profile skills yet." in page.html
 
 
