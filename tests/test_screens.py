@@ -2,6 +2,7 @@ import re
 import pytest
 
 from app.sample_data import PEOPLE
+from lesson_helpers import post_form
 
 @pytest.fixture
 def matching_data(app, catalog, authenticated_client, user_id):
@@ -254,9 +255,10 @@ def test_connect_opens_chat_and_sending_adds_message(authenticated_client, match
 
     # Wei does not match the current learner profile,
     # but an existing chat route should still work.
-    response = authenticated_client.post(
+    response = post_form(
+        authenticated_client,
         "/chat/Wei",
-        data={"text": "Hi Wei, can you teach me Mandarin?"}
+        {"text": "Hi Wei, can you teach me Mandarin?"},
     )
 
     assert response.headers["Location"] == "/chat/Wei"
