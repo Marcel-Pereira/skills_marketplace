@@ -30,7 +30,7 @@ def test_navigation_shows_available_points_and_links_to_lessons(
     response = authenticated_client.get("/dashboard")
     assert response.status_code == 200
     link = re.search(
-        r'<a\b[^>]*class="nav-points"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+        r'<a\b[^>]*class="points-balance"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
         response.get_data(as_text=True),
         re.DOTALL,
     )
