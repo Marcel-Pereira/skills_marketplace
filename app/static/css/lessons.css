@@ -1,0 +1,12 @@
+/* Lesson balances, booking and confirmation stay inside the lesson pages. */
+.lessons-page .points-summary { display: flex; flex-wrap: wrap; gap: 16px 32px; padding: 16px; border: 1px solid #ddd; border-radius: 8px; }
+.lessons-page .points-summary dt { color: #555; }
+.lessons-page .points-summary dd { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.lessons-page .lesson-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lessons-page .lesson-heading h2 { margin: 0; font-size: 1.25rem; }
+.lessons-page .lesson-card { overflow-wrap: anywhere; }
+.lessons-page .lesson-status { color: #555; }
+.lessons-page .lesson-actions { flex-wrap: wrap; align-items: center; }
+.lessons-page .lesson-actions form { margin: 0; }
+.lessons-page .lesson-booking input, .lessons-page .lesson-booking select { box-sizing: border-box; min-width: 0; width: 100%; }
+.lessons-page .lesson-booking p { margin: 0; }
