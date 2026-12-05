@@ -55,6 +55,8 @@ label.chip { cursor: pointer; }
 .mode-switch { display: inline-flex; border: 1px solid #222; border-radius: 6px; overflow: hidden; }
 .mode-switch a { padding: 6px 18px; color: #222; text-decoration: none; }
 .mode-switch a.active { background: #222; color: #fff; }
-.mode-switch a + a { border-left: 1px solid #222; }  /* a line between options, so three read as three */
+.mode-switch label { padding: 6px 18px; color: #222; cursor: pointer; }
+/* A line between options (links on the dashboard, labels on the profile Skills switch) */
+.mode-switch a + a, .mode-switch label + label { border-left: 1px solid #222; }
 
 #security_question_id:invalid { color: #777; }
