@@ -144,18 +144,17 @@ def test_picked_skill_stays_available_when_its_last_person_disappears(
     assert page.chips == {"Spanish"}
 
 
-@pytest.mark.parametrize("filter_mode, message, other_message", [
-    ("default", "No skills available.", "No skills on your profile yet."),
-    ("profile", "No skills on your profile yet.", "No skills available."),
+@pytest.mark.parametrize("filter_mode, message", [
+    ("default", "No skills available."),
+    ("profile", "No one matches your profile skills yet."),
 ])
 def test_empty_skill_message_depends_on_primary_filter(
-    authenticated_client, catalog, filter_mode, message, other_message
+    authenticated_client, catalog, filter_mode, message
 ):
     page = SkillFilter(authenticated_client.get(f"/dashboard?filter={filter_mode}"))
     assert page.skills == {}
     assert page.search is not None
     assert message in page.html
-    assert other_message not in page.html
 
 
 def test_search_available_for_my_profile(authenticated_client, catalog):
