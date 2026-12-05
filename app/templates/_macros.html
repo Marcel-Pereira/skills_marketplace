@@ -65,11 +65,13 @@
 {# Links shown in the nav once someone is signed in #}
 {% macro signed_in_nav(user) %}
   <div class="signed-in-nav">
-    <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
-    <a href="{{ url_for('main.messages') }}">Messages</a>
-    <a href="{{ url_for('lessons.index') }}">Lessons</a>
+    {# The section you're on is marked (class current) so it stands out; a chat counts as Messages #}
+    {% set here = request.endpoint or '' %}
+    <a href="{{ url_for('main.dashboard') }}"{% if here == 'main.dashboard' %} class="current"{% endif %}>Dashboard</a>
+    <a href="{{ url_for('main.messages') }}"{% if here in ('main.messages', 'main.chat') %} class="current"{% endif %}>Messages</a>
+    <a href="{{ url_for('lessons.index') }}"{% if here.startswith('lessons.') %} class="current"{% endif %}>Lessons</a>
     <span class="nav-points">{{ user.points }} point{{ 's' if user.points != 1 }}</span>
-    <a href="{{ url_for('main.profile') }}">Profile</a>
+    <a href="{{ url_for('main.profile') }}"{% if here == 'main.profile' %} class="current"{% endif %}>Profile</a>
     <form method="post" action="{{ url_for('main.logout') }}">
       <button type="submit">Sign out</button>
     </form>
