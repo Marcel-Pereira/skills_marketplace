@@ -89,8 +89,8 @@ def test_matches_shows_both_skill_lists(
 ):
     response = authenticated_client.get("/matches")
 
-    assert b"They can teach you:" in response.data
-    assert b"They want to learn from you:" in response.data
+    assert b"Can teach:" in response.data
+    assert b"Wants to learn:" in response.data
     assert b"Python</span>" in response.data
     assert b"Spanish</span>" in response.data
     assert b"Arabic</span>" in response.data
