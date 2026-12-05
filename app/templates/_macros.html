@@ -24,6 +24,13 @@
   <label class="chip"><input type="checkbox" name="{{ name }}" value="{{ skill.name }}" {% if skill.name in picker.selected %}checked{% endif %}>{{ skill.name }}</label>
 {% endmacro %}
 
+{# Available points on the dashboard, linked to the full lesson balance. #}
+{% macro points_balance(user) %}
+  <a class="points-balance" href="{{ url_for('lessons.index') }}">
+    {{ user.available_points }} point{{ 's' if user.available_points != 1 }} available{% if user.reserved_points %} · {{ user.reserved_points }} reserved{% endif %}
+  </a>
+{% endmacro %}
+
 {% macro chip_picker(name, categories, picker) %}
   <div class="chip-picker">
     {# Tells the server this form shows which areas are open, so closed areas drop their skills #}

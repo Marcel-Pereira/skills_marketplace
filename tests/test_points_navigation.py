@@ -1,4 +1,4 @@
-"""The navigation shows how many saved points the signed-in user can use."""
+"""Both dashboard modes show usable points outside the navigation."""
 
 import re
 
@@ -8,6 +8,7 @@ from app import db
 from app.models import User
 
 
+@pytest.mark.parametrize("mode", ["learner", "sharer"])
 @pytest.mark.parametrize(
     "points,reserved,expected",
     [
@@ -18,8 +19,8 @@ from app.models import User
         (0, 0, "0 points available"),
     ],
 )
-def test_navigation_shows_available_points_and_links_to_lessons(
-    app, authenticated_client, user_id, points, reserved, expected
+def test_dashboard_shows_available_points_and_links_to_lessons(
+    app, authenticated_client, user_id, mode, points, reserved, expected
 ):
     with app.app_context():
         user = db.session.get(User, user_id)
@@ -27,11 +28,16 @@ def test_navigation_shows_available_points_and_links_to_lessons(
         user.reserved_points = reserved
         db.session.commit()
 
-    response = authenticated_client.get("/dashboard")
+    response = authenticated_client.get(f"/dashboard?mode={mode}")
     assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    navigation = re.search(r"<nav\b[^>]*>(.*?)</nav>", page, re.DOTALL)
+    assert navigation is not None
+    assert "points-balance" not in navigation.group(1)
+    assert "nav-points" not in navigation.group(1)
     link = re.search(
         r'<a\b[^>]*class="points-balance"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
-        response.get_data(as_text=True),
+        page,
         re.DOTALL,
     )
     assert link is not None
