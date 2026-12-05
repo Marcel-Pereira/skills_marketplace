@@ -9,14 +9,14 @@
 {% block content %}
 <div class="chat-page">
   {# Lesson requests and "did it happen?" questions stay pinned at the top while I scroll #}
-  {% include "_lesson_prompts.html" %}
+  <div id="live-prompts">{% include "_lesson_prompts.html" %}</div>
 
   <p><a href="{{ url_for('main.messages') }}">← All messages</a></p>
   <h1>{{ name }}</h1>
   <p><a class="button secondary" href="{{ url_for('lessons.new_request', other_id=other_user.id) }}">Request a lesson</a></p>
 
   {# My messages sit on the right in dark, theirs on the left in grey #}
-  <div class="chat">
+  <div class="chat" id="live-chat">
     {% for message in conversation %}
       <p class="message {{ 'mine' if message.sender_id == current_user.id }}">
         {{ message.body }}
@@ -32,5 +32,20 @@
     <input name="text" placeholder="Write a message" value="{{ draft }}" maxlength="{{ max_length }}" required autocomplete="off">
     <button>Send</button>
   </form>
+
+  {# Reload only the messages and lesson boxes every 10 seconds, so new messages show up
+     without pressing refresh. The text box is left alone, so typing is never lost. #}
+  <script>
+    setInterval(async function () {
+      if (document.hidden) return;  // skip while the tab is in the background
+      const response = await fetch(window.location.href);
+      if (!response.ok) return;
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      for (const id of ["live-prompts", "live-chat"]) {
+        const fresh = page.getElementById(id);
+        if (fresh) document.getElementById(id).innerHTML = fresh.innerHTML;
+      }
+    }, 10000);
+  </script>
 </div>
 {% endblock %}
