@@ -89,8 +89,9 @@ def index():
 
 @main.route("/signup", methods=["GET", "POST"])
 def signup():
+    # Already signed in: go to the dashboard, like /login does (not back into onboarding)
     if current_user.is_authenticated:
-        return redirect(url_for("main.onboarding_learn"))
+        return redirect(url_for("main.dashboard"))
 
     security_questions = SecurityQuestion.query.order_by(SecurityQuestion.id).all()
 
