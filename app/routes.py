@@ -448,6 +448,9 @@ def profile():
             today=date.today().isoformat(),
             categories=categories, pickers=pickers, min_skills=MIN_SKILLS,
             security_questions=security_questions,
+            # The saved skills, so the page can tell when the ticked ones differ
+            saved_skills={"learns": get_user_skills(current_user, "learn"),
+                          "teaches": get_user_skills(current_user, "teach")},
         ), status
 
     if request.method == "POST":

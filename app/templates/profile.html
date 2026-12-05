@@ -15,7 +15,7 @@
       
         {% if active_tab == 'details' %}
           <p class="muted">Add information about yourself to help others get to know you</p>
-          <form method="post" action="{{ url_for('main.profile', tab='details') }}" class="profile-form">
+          <form method="post" action="{{ url_for('main.profile', tab='details') }}" class="profile-form"{% if errors %} data-unsaved{% endif %}>
             <input type="hidden" name="section" value="details">
             <section class="card profile-section" aria-labelledby="about-you">
               <h2 id="about-you">About you</h2>
@@ -30,6 +30,7 @@
                   {% if errors.date_of_birth %}<p class="profile-error" id="date_of_birth-error" role="alert">{{ errors.date_of_birth }}</p>{% endif %}
                 </div>
               </div>
+              <div class="actions section-save"><button type="submit">Save about you</button></div>
             </section>
       
             <section class="card profile-section" aria-labelledby="location-and-time">
@@ -54,6 +55,7 @@
                   {% if errors.timezone %}<p class="profile-error" id="timezone-error" role="alert">{{ errors.timezone }}</p>{% endif %}
                 </div>
               </div>
+              <div class="actions section-save"><button type="submit">Save location and time</button></div>
             </section>
 
             <section class="card profile-section" aria-labelledby="account">
@@ -84,12 +86,30 @@
                 </div>
                 {% if errors.password %}<p class="profile-error profile-field-wide" id="password-error" role="alert">{{ errors.password }}</p>{% endif %}
               </div>
+              <div class="actions section-save"><button type="submit">Save account</button></div>
             </section>
-            <div class="actions profile-actions"><button type="submit">Save profile</button></div>
           </form>
+          <script>
+            // Each section's Save button only shows once something in that section has changed,
+            // and hides again if the change is undone. After a failed save they all stay visible.
+            const form = document.querySelector(".profile-form");
+            if (!form.hasAttribute("data-unsaved")) {
+              form.querySelectorAll(".profile-section").forEach(function (section) {
+                const button = section.querySelector(".section-save");
+                const fields = section.querySelectorAll("input, select, textarea");
+                const saved = Array.from(fields, function (field) { return field.value; });
+                function update() {
+                  button.hidden = Array.from(fields).every(function (field, i) { return field.value === saved[i]; });
+                }
+                section.addEventListener("input", update);
+                section.addEventListener("change", update);
+                update();
+              });
+            }
+          </script>
         {% else %}
           <p class="muted">Change your skills any time; the dashboard uses them to find your matches.</p>
-          <form method="post" action="{{ url_for('main.profile', tab='skills') }}" class="profile-skills">
+          <form method="post" action="{{ url_for('main.profile', tab='skills') }}" class="profile-skills" data-saved="{{ saved_skills|tojson|forceescape }}">
             <input type="hidden" name="section" value="skills">
             <section class="card profile-section" aria-labelledby="learn-skills">
               <h2 id="learn-skills">What do you want to learn?</h2>
@@ -99,11 +119,29 @@
               <h2 id="teach-skills">What can you teach?</h2>
               {{ chip_picker("teaches", categories, pickers.teaches) }}
             </section>
-            <div class="actions profile-actions">
+            {# Only shows once the picked skills differ from the saved ones. Nothing is saved until it's clicked. #}
+            <div class="actions profile-actions skills-save">
               <button type="submit">Save skills</button>
-              <button type="submit" name="then" value="filter" class="secondary">Save and filter by these</button>
             </div>
           </form>
+          <script>
+            // Show "Save skills" only when the ticked skills differ from what's saved.
+            // Compared with the saved skills (not the page as loaded), because searching
+            // reloads the page and keeps unsaved picks.
+            const skillsForm = document.querySelector(".profile-skills");
+            const savedSkills = JSON.parse(skillsForm.dataset.saved);
+            const saveSkills = skillsForm.querySelector(".skills-save");
+            function updateSaveSkills() {
+              const changed = ["learns", "teaches"].some(function (field) {
+                const ticked = Array.from(skillsForm.querySelectorAll('input[name="' + field + '"]:checked'), function (box) { return box.value; });
+                const saved = savedSkills[field];
+                return ticked.length !== saved.length || ticked.some(function (name) { return !saved.includes(name); });
+              });
+              saveSkills.hidden = !changed;
+            }
+            skillsForm.addEventListener("change", updateSaveSkills);
+            updateSaveSkills();
+          </script>
         {% endif %}
     </div>
 {% endblock %}

@@ -166,3 +166,7 @@ body > nav { flex-wrap: wrap; gap: 12px; }
 #security_question_id:invalid {
     color: #777
 }
+
+/* Profile: Save buttons only show once something changed (see the scripts in profile.html) */
+.section-save { margin-top: 18px; }
+.section-save[hidden], .skills-save[hidden] { display: none; }
