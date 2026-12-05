@@ -124,10 +124,14 @@ app/__init__.py     create_app(): config, database, blueprints
 app/config.py       secret key and database URL
 app/routes.py       pages
 app/templates/      Jinja pages, all extend base.html
-app/static/         style.css
+app/static/css/     shared and page-specific stylesheets
 tests/              pytest tests
 .github/            CI and the PR template
 ```
+
+Shared styles live in `app/static/css/base.css` and `components.css`. Templates
+load page-specific styles through the `page_styles` block after these shared files.
+Keep reusable controls in `components.css` and page rules in the relevant stylesheet.
 
 ## How we work
 
