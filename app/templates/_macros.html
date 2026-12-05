@@ -24,6 +24,13 @@
   <label class="chip"><input type="checkbox" name="{{ name }}" value="{{ skill.name }}" {% if skill.name in picker.selected %}checked{% endif %}>{{ skill.name }}</label>
 {% endmacro %}
 
+{# Available points on the dashboard, linked to the full lesson balance. #}
+{% macro points_balance(user) %}
+  <a class="points-balance" href="{{ url_for('lessons.index') }}">
+    {{ user.available_points }} point{{ 's' if user.available_points != 1 }} available{% if user.reserved_points %} · {{ user.reserved_points }} reserved{% endif %}
+  </a>
+{% endmacro %}
+
 {% macro chip_picker(name, categories, picker) %}
   <div class="chip-picker">
     {# Tells the server this form shows which areas are open, so closed areas drop their skills #}
@@ -46,7 +53,7 @@
           </div>
         </div>
       {% endfor %}
-      {# Under the area chips: the skills section with its instruction, search and the open skill lists (see "order" in style.css) #}
+      {# Under the area chips: the skills section with its instruction, search and the open skill lists (see "order" in components.css) #}
       <h2 class="pick-hint">Pick at least {{ picker.min_skills }} skills.</h2>
       {# Search opens the areas of the matching skills (and picks the skill if only one matches) #}
       <div class="skill-search">
@@ -63,11 +70,14 @@
 {% endmacro %}
 
 {# Links shown in the nav once someone is signed in #}
-{% macro signed_in_nav() %}
+{% macro signed_in_nav(user) %}
   <div class="signed-in-nav">
-    <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
-    <a href="{{ url_for('main.messages') }}">Messages</a>
-    <a href="{{ url_for('main.profile') }}">Profile</a>
+    {# The section you're on is marked (class current) so it stands out; a chat counts as Messages #}
+    {% set here = request.endpoint or '' %}
+    <a href="{{ url_for('main.dashboard') }}"{% if here == 'main.dashboard' %} class="current"{% endif %}>Dashboard</a>
+    <a href="{{ url_for('main.messages') }}"{% if here in ('main.messages', 'main.chat') %} class="current"{% endif %}>Messages</a>
+    <a href="{{ url_for('lessons.index') }}"{% if here.startswith('lessons.') %} class="current"{% endif %}>Lessons</a>
+    <a href="{{ url_for('main.profile') }}"{% if here == 'main.profile' %} class="current"{% endif %}>Profile</a>
     <form method="post" action="{{ url_for('main.logout') }}">
       <button type="submit">Sign out</button>
     </form>

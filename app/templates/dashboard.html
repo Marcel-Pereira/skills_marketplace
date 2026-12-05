@@ -1,13 +1,20 @@
 {% extends "base.html" %}
-{% from "_macros.html" import signed_in_nav %}
+{% from "_macros.html" import signed_in_nav, points_balance %}
 {% block title %}Dashboard{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
-{% block nav_links %}{{ signed_in_nav() }}{% endblock %}
+{% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
 {% block content %}
+<div class="dashboard">
   {# Mode switch: two links that reload the page with ?mode=learner or ?mode=sharer #}
-  <div class="mode-switch">
-    <a href="{{ url_for('main.dashboard', mode='learner') }}" class="{{ 'active' if mode == 'learner' }}">Learner</a>
-    <a href="{{ url_for('main.dashboard', mode='sharer') }}" class="{{ 'active' if mode == 'sharer' }}">Sharer</a>
+  <div class="page-top">
+    <div class="mode-switch">
+      <a href="{{ url_for('main.dashboard', mode='learner') }}" class="{{ 'active' if mode == 'learner' }}">Learner</a>
+      <a href="{{ url_for('main.dashboard', mode='sharer') }}" class="{{ 'active' if mode == 'sharer' }}">Sharer</a>
+    </div>
+    {{ points_balance(current_user) }}
   </div>
 
   {% if mode == "sharer" %}
@@ -113,4 +120,5 @@
       if (!filter.contains(event.target)) filter.open = false;
     });
   </script>
+</div>
 {% endblock %}
