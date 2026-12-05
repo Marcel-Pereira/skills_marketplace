@@ -1,5 +1,8 @@
 /* Shared page layout, typography and navigation. */
 body { font-family: system-ui, sans-serif; max-width: 800px; margin: 0 auto; padding: 16px; line-height: 1.5; color: #222; }
+/* Visited links keep the normal link color instead of turning purple. :where() keeps this rule
+   at zero specificity, so buttons styled as links (white or dark text) are not affected. */
+:where(a:visited) { color: #00e; }
 nav { display: flex; justify-content: space-between; padding-bottom: 12px; margin-bottom: 24px; border-bottom: 1px solid #ddd; }
 nav .brand { font-weight: bold; color: inherit; text-decoration: none; }
 .signed-in-nav { display: flex; align-items: center; gap: 16px; }
