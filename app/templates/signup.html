@@ -22,6 +22,17 @@
       <label>Confirm password
         <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required>
       </label>
+      <label>Security question
+        <select id="security_question_id" name="security_question_id" required>
+          <option value="" disabled selected>Choose a security question</option>
+          {% for question in security_questions %}
+            <option value="{{ question.id }}"{% if request.form.get('security_question_id') == question.id|string %} selected{% endif %}>{{ question.question }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Security answer
+        <input id="security_answer" name="security_answer" type="password" autocomplete="off" maxlength="255" required>
+      </label>
       <button type="submit">Create account</button>
     </form>
     <p class="auth-switch">Already have an account? <a href="{{ url_for('main.login') }}">Login</a></p>

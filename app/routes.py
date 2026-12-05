@@ -9,10 +9,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app import db
-from app.models import Category, Listing, Skill, User
+from app.models import Category, Listing, SecurityQuestion, Skill, User, normalize_string
 from app.profile_forms import (
     COUNTRY_CODES, COUNTRY_OPTIONS, TIMEZONE_NAMES, TIMEZONE_OPTIONS,
-    profile_values, validate_profile_details,
+    profile_account_values, profile_values, validate_profile_account, validate_profile_details,
 )
 
 main = Blueprint("main", __name__)
@@ -93,6 +93,11 @@ def signup():
     if current_user.is_authenticated:
         return redirect(url_for("main.onboarding_learn"))
 
+    security_questions = SecurityQuestion.query.order_by(SecurityQuestion.id).all()
+
+    def signup_page(status=200):
+        return render_template("signup.html", security_questions=security_questions), status
+
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         username = request.form.get("username", "").strip()
@@ -101,22 +106,34 @@ def signup():
 
         if not email or not username or not password:
             flash("Email, username, and password are required.", "error")
-            return render_template("signup.html"), 400
+            return signup_page(400)
 
         # Typing the password twice catches typos before the account is created.
         if password != confirm_password:
             flash("Passwords do not match.", "error")
-            return render_template("signup.html"), 400
+            return signup_page(400)
+
+        question_id = request.form.get("security_question_id", type=int)
+        question = db.session.get(SecurityQuestion, question_id) if question_id else None
+        answer = request.form.get("security_answer", "")
+        normalized_answer = normalize_string(answer)
+        if question is None or not normalized_answer:
+            flash("Choose a security question and enter an answer.", "error")
+            return signup_page(400)
+        if len(answer) > 255 or len(normalized_answer) > 255:
+            flash("Security answers must be 255 characters or fewer.", "error")
+            return signup_page(400)
 
         existing_user = User.query.filter(
             or_(User.email == email, User.username == username)
         ).first()
         if existing_user:
             flash("That email or username is already registered.", "error")
-            return render_template("signup.html"), 409
+            return signup_page(409)
 
-        user = User(email=email, username=username)
+        user = User(email=email, username=username, security_question=question)
         user.set_password(password)
+        user.set_security_answer(answer)
         db.session.add(user)
 
         try:
@@ -124,12 +141,12 @@ def signup():
         except IntegrityError:
             db.session.rollback()
             flash("That email or username is already registered.", "error")
-            return render_template("signup.html"), 409
+            return signup_page(409)
 
         login_user(user)
         return redirect(url_for("main.onboarding_learn"))
 
-    return render_template("signup.html")
+    return signup_page()
 
 @main.route("/login", methods=["GET", "POST"])
 def login():
@@ -401,17 +418,21 @@ def dashboard():
 @main.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
-    """The profile has two tabs, each with its own form:
-    - details: bio, date of birth, country and timezone, saved on the account.
+    """
+    The profile has two tabs, each with its own form:
+    - details: personal details and optional password/security-question changes.
     - skills: the same pickers as onboarding; both lists need at least MIN_SKILLS skills.
     The hidden "section" field says which form was sent. The Search button in the skills
-    tab re-renders the page without saving or validating."""
+    tab re-renders the page without saving or validating.
+    """
     active_tab = request.args.get("tab", "details")
     if active_tab not in ("details", "skills"):
         active_tab = "details"
     categories = get_categories()
     values = profile_values(current_user)
+    account_values = profile_account_values(current_user)
     errors = {}
+    security_questions = SecurityQuestion.query.order_by(SecurityQuestion.id).all()
 
     def render(learns, teaches, searching=False, status=200):
         # Search text and open areas only come from a submitted skills form
@@ -421,11 +442,12 @@ def profile():
                    "teaches": picker_state("teaches", teaches, categories, form, searching)}
         return render_template(
             "profile.html", user=current_user, active_tab=active_tab,
-            values=values, errors=errors,
+            values=values, account_values=account_values, errors=errors,
             country_options=COUNTRY_OPTIONS, country_codes=COUNTRY_CODES,
             timezone_options=TIMEZONE_OPTIONS, timezone_names=TIMEZONE_NAMES,
             today=date.today().isoformat(),
             categories=categories, pickers=pickers, min_skills=MIN_SKILLS,
+            security_questions=security_questions,
         ), status
 
     if request.method == "POST":
@@ -434,10 +456,23 @@ def profile():
         if section == "details":
             active_tab = "details"
             values, changes, errors = validate_profile_details(request.form, current_user)
+            account_values, account_changes, account_errors = validate_profile_account(
+                request.form, current_user, security_questions,
+            )
+            errors.update(account_errors)
             if not errors:
-                for field, value in changes.items():
-                    setattr(current_user, field, value)
-                db.session.commit()
+                try:
+                    for field, value in changes.items():
+                        setattr(current_user, field, value)
+                    if "security_question" in account_changes:
+                        current_user.security_question = account_changes["security_question"]
+                        current_user.set_security_answer(account_changes["security_answer"])
+                    if "password" in account_changes:
+                        current_user.set_password(account_changes["password"])
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+                    raise
                 flash("Profile saved.", "success")
                 return redirect(url_for("main.profile", tab="details"))
             return render(get_user_skills(current_user, "learn"),
@@ -506,4 +541,6 @@ def chat(name):
         # Redirect after sending, so refreshing the page doesn't send the message twice
         return redirect(url_for("main.chat", name=name))
 
-    return render_template("chat.html", name=name, conversation=conversation)
+    return render_template(
+        "chat.html", name=name, conversation=conversation, other_user=other_user
+    )

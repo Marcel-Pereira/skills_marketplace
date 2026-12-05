@@ -4,8 +4,10 @@
 .profile .profile-tabs { padding: 0; margin: 0 0 16px; }
 .profile .profile-section h2 { margin: 0 0 18px; font-size: 1.25em; }
 .profile .profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.profile .profile-fields.account { row-gap: 12px; }
 .profile .profile-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .profile .profile-field-wide { grid-column: 1 / -1; }
+.profile .profile-account-hint { margin: -8px 0 0; font-size: 0.85em; }
 .profile .profile-field input, .profile .profile-field select, .profile .profile-field textarea { width: 100%; min-width: 0; box-sizing: border-box; }
 .profile .profile-field textarea { font: inherit; padding: 8px; border: 1px solid #ccc; border-radius: 6px; resize: vertical; }
 .profile .profile-age { align-self: end; margin: 0; padding-bottom: 8px; }

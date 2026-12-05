@@ -20,6 +20,7 @@
       {% endif %}
       <button type="submit">Login</button>
     </form>
+    <p class="auth-switch"><a href="{{ url_for('recovery.forgot_password') }}">Forgot password?</a></p>
     <p class="auth-switch">New here? <a href="{{ url_for('main.signup') }}">Sign up</a></p>
   </div>
 {% endblock %}

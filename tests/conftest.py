@@ -1,13 +1,15 @@
 import pytest
 
 from app import create_app, db
-from app.models import Listing, User
-from app.seed import seed_skills
+from app.models import Listing, SecurityQuestion, User
+from app.seed import seed_security_questions, seed_skills
 
 
 @pytest.fixture
 def app():
     app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:"})
+    with app.app_context():
+        seed_security_questions()
     yield app
     with app.app_context():
         db.session.remove()
@@ -38,12 +40,20 @@ def client(app):
 
 
 @pytest.fixture
-def user_data():
+def user_data(app):
+    with app.app_context():
+        question_id = db.session.execute(
+            db.select(SecurityQuestion.id).order_by(SecurityQuestion.id)
+        ).scalars().first()
+        assert question_id is not None
+
     return {
         "email": "test@example.com",
         "username": "test-user",
         "password": "secret-password",
         "confirm_password": "secret-password",
+        "security_question_id": str(question_id),
+        "security_answer": "Buenos Aires",
     }
 
 
