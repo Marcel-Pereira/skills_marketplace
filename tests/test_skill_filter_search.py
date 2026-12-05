@@ -228,3 +228,8 @@ def test_removing_a_skill_preserves_explicit_dropdown_state(
     assert page.chips == remaining
     assert page.open is expected_open
     assert page.hidden["open"] == ("1" if expected_open else "0")
+
+
+def test_enter_in_search_does_not_submit_the_form(authenticated_client, catalog):
+    page = authenticated_client.get("/dashboard?filter=default&skill=Python").data.decode()
+    assert "if (event.key === 'Enter') event.preventDefault()" in page
