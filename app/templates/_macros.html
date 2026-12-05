@@ -100,3 +100,20 @@
 
 {# The lesson time, always shown in UTC because that is how times are entered and stored #}
 {% macro lesson_when(lesson) %}<time datetime="{{ lesson.scheduled_at.isoformat() }}Z">{{ lesson.scheduled_at.strftime('%d %B %Y at %H:%M') }}</time> UTC{% endmacro %}
+
+{# Select the bio to expand or collapse its CSS-clamped preview. #}
+{% macro person_header(person) %}
+  <div class="card-header">
+    <div class="person-title">
+      <h3>{{ person.name }}</h3>
+      {% if person.about %}<span class="person-meta">{{ person.about }}</span>{% endif %}
+    </div>
+    <a class="button" href="{{ url_for('main.chat', name=person.name) }}">Connect</a>
+  </div>
+  {% if person.bio %}
+    <button type="button" class="person-bio">
+      <span class="bio-text">{{ person.bio }}</span>
+      <span class="bio-toggle-label" hidden>Read more</span>
+    </button>
+  {% endif %}
+{% endmacro %}

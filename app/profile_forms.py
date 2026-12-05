@@ -1,6 +1,6 @@
-"""Choices and validation for the personal-details form."""
-from datetime import date
-from zoneinfo import available_timezones
+"""Profile choices, validation and public card details."""
+from datetime import date, datetime
+from zoneinfo import ZoneInfo, available_timezones
 
 import pycountry
 
@@ -13,8 +13,22 @@ COUNTRY_OPTIONS = sorted(
     key=lambda option: option[1].casefold(),
 )
 COUNTRY_CODES = {code for code, name in COUNTRY_OPTIONS}
+# "localtime" means the server's timezone, so don't offer it as a user option.
 TIMEZONE_OPTIONS = sorted(available_timezones() - {"localtime"})
 TIMEZONE_NAMES = set(TIMEZONE_OPTIONS)
+COUNTRY_NAMES = dict(COUNTRY_OPTIONS)
+
+
+def about_person(user, now=None):
+    """Show valid country and clock details on public cards; birth dates stay private."""
+    parts = []
+    if user.country_code in COUNTRY_NAMES:
+        parts.append(COUNTRY_NAMES[user.country_code])
+    if user.timezone in TIMEZONE_NAMES:
+        now = now or datetime.now(ZoneInfo("UTC"))
+        local_time = now.astimezone(ZoneInfo(user.timezone))
+        parts.append(local_time.strftime("%I:%M %p").lstrip("0") + " local time")
+    return " · ".join(parts)
 
 
 def profile_values(user):

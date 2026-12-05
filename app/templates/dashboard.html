@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import signed_in_nav, points_balance %}
+{% from "_macros.html" import signed_in_nav, points_balance, person_header %}
 {% block title %}Dashboard{% endblock %}
 {% block page_styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <script src="{{ url_for('static', filename='js/profile-cards.js') }}" defer></script>
 {% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
 {% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
@@ -105,10 +106,7 @@
   {# Each match is a person plus the skills they share with me; shared skills are highlighted #}
   {% for match in matches %}
     <div class="card">
-      <div class="card-header">
-        <h3>{{ match.person.name }}</h3>
-        <a class="button" href="{{ url_for('main.chat', name=match.person.name) }}">Connect</a>
-      </div>
+      {{ person_header(match.person) }}
       {# Display only skills relevant to the selected matching direction. #}
       {% if mode == "learner" %}
         <p>Can teach:
