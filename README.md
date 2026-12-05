@@ -33,10 +33,11 @@ server and run this from the project root after installing the requirements:
 ```
 
 On Windows, use `.\.venv\Scripts\python.exe -m flask --app run upgrade-db`.
-The command adds missing profile and points columns while preserving accounts and
-profile data. Existing accounts start with 3 points and no reservations. Running
-the command again preserves their balances. `db.create_all()` does not upgrade existing tables, so run the command
-before serving an existing database.
+The command adds missing profile, points and password-recovery columns while
+preserving accounts and profile data. Existing accounts start with 3 points and no
+reservations, and running the command again preserves their balances. It also creates
+and seeds the five security questions. `db.create_all()` does not upgrade existing
+tables, so run the command before serving an existing database.
 
 ### Lessons and points
 

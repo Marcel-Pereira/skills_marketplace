@@ -4,6 +4,8 @@ from zoneinfo import available_timezones
 
 import pycountry
 
+from app.models import normalize_string
+
 
 COUNTRY_OPTIONS = sorted(
     ((country.alpha_2, getattr(country, "common_name", country.name))
@@ -57,5 +59,56 @@ def validate_profile_details(form, user):
             changes["date_of_birth"] = birthday
             if birthday > date.today():
                 errors["date_of_birth"] = "Date of birth cannot be in the future."
+
+    return values, changes, errors
+
+
+def profile_account_values(user):
+    """Only the question selection is safe to populate in the account form."""
+    return {"security_question_id": str(user.security_question_id or "")}
+
+
+def validate_profile_account(form, user, security_questions):
+    """Propose optional credential changes without mutating the user or displaying secrets."""
+    values = profile_account_values(user)
+    changes = {}
+    errors = {}
+
+    password = form.get("password", "")
+    confirmation = form.get("confirm_password", "")
+    if password or confirmation:
+        if password != confirmation:
+            errors["password"] = "Ensure you fill in both password and confirm password."
+        else:
+            changes["password"] = password
+
+    submitted_question_id = form.get("security_question_id", "").strip()
+    if "security_question_id" in form:
+        values["security_question_id"] = submitted_question_id
+    answer = form.get("security_answer", "")
+    normalized_answer = normalize_string(answer)
+    if len(answer) > 255 or len(normalized_answer) > 255:
+        errors["security_answer"] = "Security answers must be 255 characters or fewer."
+
+    question = None
+    if submitted_question_id:
+        try:
+            question_id = int(submitted_question_id)
+        except ValueError:
+            question_id = None
+        question = next((question for question in security_questions
+                         if question.id == question_id), None)
+        if question is None:
+            errors["security_question_id"] = "Choose a valid security question."
+        else:
+            values["security_question_id"] = str(question.id)
+            if question.id != user.security_question_id and not normalized_answer:
+                errors["security_answer"] = "Enter an answer for your new security question."
+    elif normalized_answer:
+        errors["security_question_id"] = "Choose a security question for your answer."
+
+    if question is not None and normalized_answer and "security_answer" not in errors:
+        changes["security_question"] = question
+        changes["security_answer"] = answer
 
     return values, changes, errors
