@@ -68,9 +68,6 @@
     <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
     <a href="{{ url_for('main.messages') }}">Messages</a>
     <a href="{{ url_for('lessons.index') }}">Lessons</a>
-    <a class="nav-points" href="{{ url_for('lessons.index') }}">
-      {{ user.available_points }} point{{ 's' if user.available_points != 1 }} available{% if user.reserved_points %} · {{ user.reserved_points }} reserved{% endif %}
-    </a>
     <a href="{{ url_for('main.profile') }}">Profile</a>
     <form method="post" action="{{ url_for('main.logout') }}">
       <button type="submit">Sign out</button>
