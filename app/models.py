@@ -21,6 +21,18 @@ def calculate_age(date_of_birth, today=None):
     return today.year - date_of_birth.year - birthday_pending
 
 
+def normalize_string(string):
+    """Ignore answer capitalization and surrounding whitespace."""
+    return string.strip().casefold()
+
+
+class SecurityQuestion(db.Model):
+    __tablename__ = "security_question"
+
+    id = db.Column(db.Integer, primary_key=True)
+    question = db.Column(db.Text, nullable=False, unique=True)
+
+
 # User table, has login info and profile info
 class User(UserMixin, db.Model):
     __tablename__ = "users"  # "user" is a reserved word in PostgreSQL
@@ -36,6 +48,8 @@ class User(UserMixin, db.Model):
     email = db.Column(db.String(255), nullable=False, unique=True)
     username = db.Column(db.String(50), nullable=False, unique=True)
     password_hash = db.Column(db.String(255), nullable=False)
+    security_question_id = db.Column(db.Integer, db.ForeignKey("security_question.id"))
+    security_answer_hash = db.Column(db.String(255))
     bio = db.Column(db.Text)
     country_code = db.Column(db.String(2), index=True)  # ISO 3166, e.g. 'AR'
     timezone = db.Column(db.String(50), index=True)     # IANA name
@@ -45,6 +59,7 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     listings = db.relationship("Listing", back_populates="user")
+    security_question = db.relationship("SecurityQuestion")
 
     @property
     def age(self):
@@ -61,6 +76,22 @@ class User(UserMixin, db.Model):
     def check_password(self, password):
         """Return whether a plaintext password matches the stored hash."""
         return check_password_hash(self.password_hash, password)
+
+    def set_security_answer(self, answer):
+        """Store a salted hash of the normalized recovery answer."""
+        answer = normalize_string(answer)
+        if not answer:
+            raise ValueError("Security answer is required.")
+        self.security_answer_hash = generate_password_hash(answer)
+
+    def check_security_answer(self, answer):
+        """Check a recovery answer; accounts without one cannot recover."""
+        answer = normalize_string(answer)
+        return bool(
+            self.security_answer_hash
+            and answer
+            and check_password_hash(self.security_answer_hash, answer)
+        )
 
 
 @login_manager.user_loader

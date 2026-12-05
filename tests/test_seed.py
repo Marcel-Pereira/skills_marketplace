@@ -2,9 +2,9 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app import db
-from app.models import Category, Skill
-from app.seed import CATALOG, seed_skills
+from app import create_app, db
+from app.models import Category, SecurityQuestion, Skill, User
+from app.seed import CATALOG, SECURITY_QUESTIONS, seed_security_questions, seed_skills
 
 
 # --- CATALOG data ---------------------------------------------------------
@@ -70,6 +70,62 @@ def test_seed_cli_command(app):
     assert "Seeded" in result.output
     with app.app_context():
         assert Category.query.count() == len(CATALOG)
+        assert SecurityQuestion.query.count() == len(SECURITY_QUESTIONS)
+
+
+def test_security_questions_require_explicit_seeding():
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:"})
+    with app.app_context():
+        assert SecurityQuestion.query.count() == 0
+
+        seed_security_questions()
+
+        questions = SecurityQuestion.query.order_by(SecurityQuestion.id).all()
+        assert len(questions) == 5
+        assert tuple(question.question for question in questions) == SECURITY_QUESTIONS
+        db.session.remove()
+        db.drop_all()
+
+
+def test_security_question_seed_is_idempotent_and_restores_missing_questions(app):
+    with app.app_context():
+        questions = SecurityQuestion.query.order_by(SecurityQuestion.id).all()
+        kept_ids = {question.question: question.id for question in questions[:-1]}
+        db.session.delete(questions[-1])
+        db.session.commit()
+
+        seed_security_questions()
+        seed_security_questions()
+
+        assert SecurityQuestion.query.count() == len(SECURITY_QUESTIONS)
+        assert set(db.session.scalars(db.select(SecurityQuestion.question))) == set(SECURITY_QUESTIONS)
+        for question, question_id in kept_ids.items():
+            assert db.session.get(SecurityQuestion, question_id).question == question
+
+
+def test_security_question_text_must_be_unique(app):
+    with app.app_context():
+        db.session.add(SecurityQuestion(question=SECURITY_QUESTIONS[0]))
+        with pytest.raises(IntegrityError):
+            db.session.commit()
+        db.session.rollback()
+
+
+def test_security_answer_hash_is_salted_and_normalizes_only_case_and_outer_spaces():
+    first, second = User(), User()
+    first.set_security_answer("  Stra\u00dfe Cat  ")
+    second.set_security_answer("strasse cat")
+
+    assert first.security_answer_hash != second.security_answer_hash
+    assert first.security_answer_hash != "strasse cat"
+    assert first.check_security_answer(" STRASSE CAT ")
+    assert second.check_security_answer("Stra\u00dfe Cat")
+    assert not first.check_security_answer("strasse  cat")
+    assert not first.check_security_answer("wrong answer")
+    assert not first.check_security_answer("   ")
+    assert not User().check_security_answer("strasse cat")
+    with pytest.raises(ValueError, match="Security answer is required"):
+        first.set_security_answer("   ")
 
 
 # --- Model constraints ----------------------------------------------------

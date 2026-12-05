@@ -1,9 +1,13 @@
 {% extends "base.html" %}
 {% from "_macros.html" import signed_in_nav, form_token_field %}
 {% block title %}Chat with {{ name }}{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/messaging.css') }}">
+{% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
 {% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
 {% block content %}
+<div class="chat-page">
   {# Lesson requests and "did it happen?" questions stay pinned at the top while I scroll #}
   {% include "_lesson_prompts.html" %}
 
@@ -28,4 +32,5 @@
     <input name="text" placeholder="Write a message" value="{{ draft }}" maxlength="{{ max_length }}" required autocomplete="off">
     <button>Send</button>
   </form>
+</div>
 {% endblock %}

@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import signed_in_nav, form_token_field %}
 {% block title %}Request a lesson{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/lessons.css') }}">
+{% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
 {% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
 {% block content %}

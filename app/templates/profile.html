@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import chip_picker, signed_in_nav %}
 {% block title %}Profile{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+{% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
 {% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
 {% block content %}
@@ -26,7 +29,7 @@
                 </div>
                 <div class="profile-field">
                   <label for="date_of_birth">Date of birth</label>
-                  <input id="date_of_birth" name="date_of_birth" type="date" value="{{ values.date_of_birth }}" max="{{ today }}" autocomplete="bday" {% if errors.date_of_birth %}aria-invalid="true" aria-describedby="date_of_birth-error"{% endif %}>
+                  <input id="date_of_birth" name="date_of_birth" type="date" value="{{ values.date_of_birth }}" max="{{ today }}" autocomplete="bday" {% if errors.date_of_birth %}aria-invalid="true"{% endif %}>
                   {% if errors.date_of_birth %}<p class="profile-error" id="date_of_birth-error" role="alert">{{ errors.date_of_birth }}</p>{% endif %}
                 </div>
               </div>
@@ -37,7 +40,7 @@
               <div class="profile-fields">
                 <div class="profile-field">
                   <label for="country_code">Country</label>
-                  <select id="country_code" name="country_code" autocomplete="country" {% if errors.country_code %}aria-invalid="true" aria-describedby="country_code-error"{% endif %}>
+                  <select id="country_code" name="country_code" autocomplete="country" {% if errors.country_code %}aria-invalid="true"{% endif %}>
                     <option value="">Not specified</option>
                     {% if values.country_code and values.country_code not in country_codes %}<option value="{{ values.country_code }}" selected>{{ values.country_code }}</option>{% endif %}
                     {% for code, name in country_options %}<option value="{{ code }}" {% if values.country_code == code %}selected{% endif %}>{{ name }}</option>{% endfor %}
@@ -46,13 +49,43 @@
                 </div>
                 <div class="profile-field">
                   <label for="timezone">Timezone</label>
-                  <select id="timezone" name="timezone" {% if errors.timezone %}aria-invalid="true" aria-describedby="timezone-error"{% endif %}>
+                  <select id="timezone" name="timezone" {% if errors.timezone %}aria-invalid="true"{% endif %}>
                     <option value="">Not specified</option>
                     {% if values.timezone and values.timezone not in timezone_names %}<option value="{{ values.timezone }}" selected>{{ values.timezone }}</option>{% endif %}
                     {% for timezone in timezone_options %}<option value="{{ timezone }}" {% if values.timezone == timezone %}selected{% endif %}>{{ timezone | replace('_', ' ') }}</option>{% endfor %}
                   </select>
                   {% if errors.timezone %}<p class="profile-error" id="timezone-error" role="alert">{{ errors.timezone }}</p>{% endif %}
                 </div>
+              </div>
+            </section>
+
+            <section class="card profile-section" aria-labelledby="account">
+              <h2 id="account">Account</h2>
+              <div class="profile-fields account">
+                <div class="profile-field">
+                  <label for="security_question_id">Security question</label>
+                  <select id="security_question_id" name="security_question_id"{% if errors.security_question_id %} aria-invalid="true"{% endif %}>
+                    {% for question in security_questions %}
+                      <option value="{{ question.id }}"{% if account_values.security_question_id == question.id|string %} selected{% endif %}>{{ question.question }}{% if question.id == user.security_question_id %} (current){% endif %}</option>
+                    {% endfor %}
+                  </select>
+                  {% if errors.security_question_id %}<p class="profile-error" id="security_question_id-error" role="alert">{{ errors.security_question_id }}</p>{% endif %}
+                </div>
+                <div class="profile-field">
+                  <label for="security_answer">Security answer</label>
+                  <input id="security_answer" name="security_answer" type="password" autocomplete="off" maxlength="255"{% if errors.security_answer %} aria-invalid="true"{% endif %}>
+                  {% if errors.security_answer %}<p class="profile-error" id="security_answer-error" role="alert">{{ errors.security_answer }}</p>{% endif %}
+                </div>
+                <p class="muted profile-field-wide profile-account-hint" id="security-help">Changing your security question requires an answer. Otherwise, leave the answer blank to keep it.</p>
+                <div class="profile-field">
+                  <label for="password">New password</label>
+                  <input id="password" name="password" type="password" autocomplete="new-password" maxlength="255"{% if errors.password %} aria-invalid="true"{% endif %}>
+                </div>
+                <div class="profile-field">
+                  <label for="confirm_password">Confirm new password</label>
+                  <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" maxlength="255"{% if errors.password %} aria-invalid="true"{% endif %}>
+                </div>
+                {% if errors.password %}<p class="profile-error profile-field-wide" id="password-error" role="alert">{{ errors.password }}</p>{% endif %}
               </div>
             </section>
             <div class="actions profile-actions"><button type="submit">Save profile</button></div>
