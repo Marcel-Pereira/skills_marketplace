@@ -330,13 +330,30 @@ def lesson_prompts(user_id, other_id):
 # --- Pages ---
 
 def render_lessons(status=200):
-    """Render the lessons page: every lesson of the signed-in person, whatever its status."""
-    saved_lessons = Lesson.query.filter(or_(
+    """Show the signed-in person's lessons, optionally limited to one allowed status."""
+    status_filters = {
+        "all": "All", "requested": "Requests", "scheduled": "Scheduled",
+        "completed": "Completed", "cancelled": "Cancelled",
+    }
+    selected_status = request.args.get("status", "all")
+    if selected_status not in status_filters:
+        selected_status = "all"
+    query = Lesson.query.filter(or_(
         Lesson.teacher_id == current_user.id, Lesson.learner_id == current_user.id,
-    )).options(
+    ))
+    if selected_status != "all":
+        query = query.filter(Lesson.status == selected_status)
+    saved_lessons = query.options(
         selectinload(Lesson.teacher), selectinload(Lesson.learner), selectinload(Lesson.skill),
     ).order_by(Lesson.scheduled_at.desc(), Lesson.id.desc()).all()
-    return render_template("lessons.html", lessons=saved_lessons), status
+    lesson_list_url = (
+        url_for("lessons.index", status=selected_status)
+        if selected_status != "all" else url_for("lessons.index")
+    )
+    return render_template(
+        "lessons.html", lessons=saved_lessons, status_filters=status_filters,
+        selected_status=selected_status, lesson_list_url=lesson_list_url,
+    ), status
 
 
 def go_back(default_endpoint):
