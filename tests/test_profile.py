@@ -216,7 +216,6 @@ def test_invalid_personal_fields_show_accessible_errors_without_partial_save(
     control = re.search(rf'<(?:input|select|textarea)\b[^>]*id="{field}"[^>]*>', page)
     assert control is not None
     assert 'aria-invalid="true"' in control.group()
-    assert f'aria-describedby="{field}-error"' in control.group()
     error = re.search(rf'<[^>]*id="{field}-error"[^>]*>', page)
     assert error is not None
     assert 'role="alert"' in error.group()

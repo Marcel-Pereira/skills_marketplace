@@ -1,11 +1,30 @@
-"""Fixed list of categories and skills. Users can only choose from these.
+"""Fixed skill catalog and account-recovery questions.
 
-Run with `flask --app __init__.py seed`. Safe to run many times: it only adds what is missing.
+Run with `flask --app app seed`. Safe to run many times: it only adds what is missing.
 To add a skill or category, edit CATALOG below and run the command again.
 Skill names must be unique within a category (the same name may appear in two categories).
+Security questions are also loaded automatically when the app starts.
 """
 from app import db
-from app.models import Category, Skill
+from app.models import Category, SecurityQuestion, Skill
+
+SECURITY_QUESTIONS = (
+    "What was the name of your first pet?",
+    "In what city were you born?",
+    "What was the name of your first school?",
+    "What street did you grow up on?",
+    "What was the first name of your childhood best friend?",
+)
+
+
+def seed_security_questions():
+    """Insert missing recovery questions without replacing existing rows."""
+    existing = set(db.session.scalars(db.select(SecurityQuestion.question)))
+    for question in SECURITY_QUESTIONS:
+        if question not in existing:
+            db.session.add(SecurityQuestion(question=question))
+    db.session.commit()
+
 
 CATALOG = {
     "Programming": [

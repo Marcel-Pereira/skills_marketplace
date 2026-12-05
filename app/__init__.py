@@ -18,22 +18,28 @@ def create_app(test_config=None):
     db.init_app(app)
     login_manager.init_app(app)
 
+    from app.recovery import recovery
+    app.register_blueprint(recovery)
+
     from app.routes import main
     app.register_blueprint(main)
+
+    from app.lessons import lessons
+    app.register_blueprint(lessons)
 
     from app.commands import upgrade_db_command
     app.cli.add_command(upgrade_db_command)
 
     from app import models
-    from app.seed import seed_skills
+    from app.seed import seed_security_questions, seed_skills
 
-    # Seed the database with fixed categories and skills when the app is first created.
-    # Run with 'flask --app app seed'
+    # Run with 'flask --app app seed' to load the fixed skill catalog.
     @app.cli.command("seed")
     def seed_command():
-        """Load the fixed categories and skills."""
+        """Load the fixed categories, skills, and security questions."""
         seed_skills()
-        print("Seeded categories and skills.")
+        seed_security_questions()
+        print("Seeded categories, skills, and security questions.")
 
     with app.app_context():
         db.create_all()
