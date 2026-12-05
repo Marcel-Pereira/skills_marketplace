@@ -184,6 +184,7 @@ def logout():
 
 def get_categories():
     """The fixed catalog, for the pickers: every category with its skills."""
+    # `selectinload`` eagerly loads each category's skills upfront.
     return (Category.query.options(selectinload(Category.skills))
             .order_by(Category.name).all())
 
@@ -318,10 +319,10 @@ def dashboard():
     # Learners look for teachers. Sharers look for learners.
     if mode == "sharer":
         my_skills = get_user_skills(current_user, "teach")
-        their_type = "learn"
+        matching_listing_type = "learn"
     else:
         my_skills = get_user_skills(current_user, "learn")
-        their_type = "teach"
+        matching_listing_type = "teach"
 
     # Primary filter: Everyone ("default") or My Profile ("profile"); one is always selected.
     # Older links used filter=skill for By Skill; those now mean Everyone plus the picked skills.
@@ -338,6 +339,10 @@ def dashboard():
     if removed in picked:
         picked.remove(removed)
 
+    # An explicit state keeps removing a chip from reopening a closed dropdown.
+    open_state = request.args.get("open")
+    filter_open = open_state == "1" if open_state in ("0", "1") else bool(picked)
+
     if picked:
         wanted = picked            # people with at least one of the picked skills
     elif filter_mode == "profile":
@@ -345,20 +350,32 @@ def dashboard():
     else:
         wanted = None              # everyone with an active listing
 
-    # The By Skill list: every catalog skill for Everyone, only my own skills for My Profile.
-    skill_groups = []
-    for category in get_categories():
-        names = [skill.name for skill in category.skills
-                 if filter_mode != "profile" or skill.name in my_skills]
-        if names:
-            skill_groups.append((category.name, names))
-
     # Find active listings from other users in the database.
     listings = Listing.query.filter(
-        Listing.type == their_type,
+        Listing.type == matching_listing_type,
         Listing.is_active.is_(True),
         Listing.user_id != current_user.id
     ).all()
+
+    # Count distinct people for each skill in the current matching direction.
+    people_per_skill = {}
+    for listing in listings:
+        people_per_skill.setdefault(listing.skill.name, set()).add(listing.user_id)
+
+    # Offer available skills, keeping selected ones visible even at zero people.
+    # My Profile further limits the list to the signed-in user's relevant skills.
+    skill_groups = []
+    for category in get_categories():
+        skills = []
+        for skill in category.skills:
+            if (
+                (skill.name in people_per_skill or skill.name in picked)
+                and (filter_mode != "profile" or skill.name in my_skills)
+            ):
+                count = len(people_per_skill.get(skill.name, []))
+                skills.append((skill.name, count))
+        if skills:
+            skill_groups.append((category.name, skills))
 
     matches_by_user = {}
 
@@ -408,6 +425,7 @@ def dashboard():
         mode=mode,
         filter_mode=filter_mode,
         picked=picked,
+        filter_open=filter_open,
         skill_groups=skill_groups,
         matches=matches
     )
