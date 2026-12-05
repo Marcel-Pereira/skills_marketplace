@@ -1,5 +1,7 @@
 /* Profile layout and fields stay inside the existing profile wrapper. */
 .profile h1 { margin: 0; }
+.profile .section-save { margin-top: 18px; }  /* Save buttons only show once something changed (see profile.html) */
+.profile .section-save[hidden], .profile .skills-save[hidden] { display: none; }
 .profile .profile-identity { overflow-wrap: anywhere; margin: 6px 0px 32px; font-size: 24px; font-weight: bold; }
 .profile .profile-tabs { padding: 0; margin: 0 0 16px; }
 .profile .profile-section h2 { margin: 0 0 18px; font-size: 1.25em; }
@@ -22,7 +24,3 @@
   .profile .profile-fields { grid-template-columns: minmax(0, 1fr); }
   .profile .profile-age { padding-bottom: 0; }
 }
-
-/* Profile: Save buttons only show once something changed (see the scripts in profile.html) */
-.profile .section-save { margin-top: 18px; }
-.profile .section-save[hidden], .profile .skills-save[hidden] { display: none; }
