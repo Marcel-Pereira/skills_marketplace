@@ -62,6 +62,9 @@
                 <div class="profile-field">
                   <label for="security_question_id">Security question</label>
                   <select id="security_question_id" name="security_question_id"{% if errors.security_question_id %} aria-invalid="true"{% endif %}>
+                    {# Accounts made before security questions existed start on "Not set", so saving
+                       another section doesn't count as choosing a new question #}
+                    {% if not user.security_question_id %}<option value=""{% if not account_values.security_question_id %} selected{% endif %}>Not set</option>{% endif %}
                     {% for question in security_questions %}
                       <option value="{{ question.id }}"{% if account_values.security_question_id == question.id|string %} selected{% endif %}>{{ question.question }}{% if question.id == user.security_question_id %} (current){% endif %}</option>
                     {% endfor %}
