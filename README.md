@@ -33,9 +33,10 @@ server and run this from the project root after installing the requirements:
 ```
 
 On Windows, use `.\.venv\Scripts\python.exe -m flask --app run upgrade-db`.
-The command adds the optional date-of-birth column while preserving accounts and
-profile data. `db.create_all()` does not upgrade existing tables, so run the command 
-before serving an existing database.
+The command adds the optional date-of-birth and password-recovery columns while
+preserving accounts and profile data. It also creates and seeds the five security
+questions. It is safe to run repeatedly. `db.create_all()` does not upgrade
+existing tables, so run the command before serving an existing database.
 
 ### Command shortcuts
 
