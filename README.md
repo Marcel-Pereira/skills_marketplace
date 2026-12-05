@@ -38,19 +38,37 @@ profile data. Existing accounts start with 3 points and no reservations. Running
 the command again preserves their balances. `db.create_all()` does not upgrade existing tables, so run the command
 before serving an existing database.
 
-### Lessons and points
+### Chat, lessons and points
 
-Everyone starts with 3 points. Open another person's chat and select **Book a lesson**
-to choose one of their teaching skills and a future time in Coordinated Universal
-Time (UTC). Agree on the time with them first. Booking reserves one available point.
-The **Lessons** page shows your balance, reservations and saved lessons.
+**Chat.** Open another person's chat from the dashboard (**Connect**). Messages are saved
+in the database (sender, receiver, text, time), survive a server restart, and only the two
+people in a chat can see them. **Messages** lists your conversations, newest first. The chat
+page shows the latest 200 messages of a conversation.
 
-After the scheduled time, both people select **Confirm lesson happened**. The learner
-spends one point and the teacher earns one, once per lesson. Either participant can
-cancel before anyone confirms, releasing the reservation. After one confirmation,
-the lesson and point stay pending until the other person confirms. A learner with
-no available points must earn a point or cancel an unconfirmed booking before booking
-another lesson.
+**Requesting a lesson.** Everyone starts with 3 points. In a chat, select **Request a lesson**.
+Either person can send the request: choose a skill the other person teaches (you learn) or a
+skill you teach (you teach), and a future time in Coordinated Universal Time (UTC). Agree on the
+time in the chat first. Sending a request does not reserve anything. The **Lessons** page shows
+your balance and every lesson you are in, whatever its status: *requested*, *scheduled*,
+*completed* or *cancelled*.
+
+**Answering.** The other person sees a box pinned at the top of the chat (it appears when the
+chat page is loaded; there is no live update) with **Accept** and **Decline**. Accepting makes the
+lesson *scheduled* and reserves one point of the learner, who always pays whoever sent the
+request. If the learner has no available point, the request cannot be accepted. The sender can
+withdraw a request that has not been answered.
+
+**Confirming.** After the scheduled time a second pinned box asks whether the lesson happened.
+When both people confirm, one point moves from the learner to the teacher, once per lesson.
+Either person can cancel an accepted lesson until someone has confirmed, which releases the
+reservation. After one confirmation the lesson can no longer be cancelled, and the point stays
+reserved until the other person confirms too. There is no time-out yet.
+
+**If you ran the points branch (#50) before:** the `lessons` table changed (new `requested`
+status, `requested_by_id` and `accepted_at` columns). `db.create_all()` and `upgrade-db` do
+not change existing tables, so delete the local database file (`instance/skills.db`) and
+create it again with `python -m flask --app run seed`. The new `messages` table is created
+automatically.
 
 ### Command shortcuts
 

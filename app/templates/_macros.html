@@ -75,3 +75,20 @@
     </form>
   </div>
 {% endmacro %}
+
+{# Hidden field with this session's form token. Put it inside every form that changes data;
+   the server refuses forms without it (see app/security.py). #}
+{% macro form_token_field() %}<input type="hidden" name="form_token" value="{{ form_token() }}">{% endmacro %}
+
+{# One button that sends a lesson action: accept, confirm or cancel. The label is the button text.
+   next_url is the page to return to afterwards (the chat sets it; the lessons page does not). #}
+{% macro lesson_action(action, lesson, label, secondary=False, next_url=None) %}
+  <form method="post" action="{{ url_for('lessons.' ~ action, lesson_id=lesson.id) }}">
+    {{ form_token_field() }}
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    <button type="submit"{% if secondary %} class="secondary"{% endif %}>{{ label }}</button>
+  </form>
+{% endmacro %}
+
+{# The lesson time, always shown in UTC because that is how times are entered and stored #}
+{% macro lesson_when(lesson) %}<time datetime="{{ lesson.scheduled_at.isoformat() }}Z">{{ lesson.scheduled_at.strftime('%d %B %Y at %H:%M') }}</time> UTC{% endmacro %}

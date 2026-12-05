@@ -1,0 +1,49 @@
+{# Boxes pinned to the top of a chat for lessons that wait for MY answer. Included by chat.html.
+   Needs: lesson_requests (proposals to accept or decline), lesson_confirmations (lessons whose
+   time has passed and that I have not confirmed), and other_user (the person I am chatting with).
+   There is no JavaScript: a box appears the next time the chat page is loaded. #}
+{% from "_macros.html" import lesson_action, lesson_when %}
+{% set chat_url = url_for('main.chat', name=other_user.username) %}
+{% if lesson_requests or lesson_confirmations %}
+  <section class="lesson-popups" aria-label="Lessons waiting for your answer">
+
+    {# 1. The other person proposed a lesson: accept (reserves the learner's point) or decline #}
+    {% for lesson in lesson_requests %}
+      {% set teaching = lesson.teacher_id == current_user.id %}
+      <article class="lesson-popup">
+        <p><strong>{{ other_user.username }} proposed a lesson.</strong></p>
+        <p>{{ lesson.skill.name }}, {{ lesson_when(lesson) }}. You would be the {{ 'teacher' if teaching else 'learner' }}.</p>
+        {% if not teaching %}
+          <p class="muted">Accepting reserves one of your points until the lesson is confirmed.</p>
+        {% endif %}
+        {% if lesson.is_past %}
+          <p class="muted">This time has passed, so it can't be accepted. Decline it and propose a new time.</p>
+        {% endif %}
+        <div class="actions lesson-actions">
+          {% if not lesson.is_past %}
+            {{ lesson_action('accept', lesson, 'Accept', next_url=chat_url) }}
+          {% endif %}
+          {{ lesson_action('cancel', lesson, 'Decline', secondary=True, next_url=chat_url) }}
+        </div>
+      </article>
+    {% endfor %}
+
+    {# 2. The lesson time has passed: did it happen? Both people must say yes for the point to move #}
+    {% for lesson in lesson_confirmations %}
+      <article class="lesson-popup">
+        <p><strong>Did your {{ lesson.skill.name }} lesson with {{ other_user.username }} happen?</strong></p>
+        <p>It was scheduled for {{ lesson_when(lesson) }}. Both of you have to confirm before the point moves.</p>
+        {% if lesson.has_confirmed(other_user.id) %}
+          <p class="muted">{{ other_user.username }} already confirmed, so the lesson can't be cancelled. The point stays reserved until you confirm too.</p>
+        {% endif %}
+        <div class="actions lesson-actions">
+          {{ lesson_action('confirm', lesson, 'Yes, it happened', next_url=chat_url) }}
+          {# Once the other person confirmed, cancelling is refused, so the button is not offered #}
+          {% if lesson.can_cancel %}
+            {{ lesson_action('cancel', lesson, 'No, cancel it', secondary=True, next_url=chat_url) }}
+          {% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  </section>
+{% endif %}

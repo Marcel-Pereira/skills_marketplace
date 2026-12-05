@@ -1,5 +1,6 @@
 # Made-up data so the screens have something to show before the database exists.
-# Once the models are in, the routes read from the database instead and this file goes away.
+# The routes now read everything (including chat messages) from the database. Only the
+# PEOPLE list is still used, by the tests, as a set of example users to save in the database.
 # Skill names here must match the fixed catalog in seed.py, because the pickers only offer
 # catalog skills and anything else is dropped when the profile is saved.
 
@@ -16,12 +17,3 @@ PEOPLE = [
     {"name": "Sam", "teaches": ["JavaScript", "Video Editing"], "learns": ["Mandarin Chinese", "Statistics"]},
     {"name": "Wei", "teaches": ["Mandarin Chinese", "Cooking"], "learns": ["JavaScript", "Creative Writing"]},
 ]
-
-# Chats between the signed-in user and other people, keyed by the other person's name.
-# Each message records who sent it ("You" or their name) and the text.
-MESSAGES = {
-    "Mateo": [
-        {"sender": "You", "text": "Hi Mateo! I'd love to learn some Spanish."},
-        {"sender": "Mateo", "text": "Happy to help! And I'd like to learn Python, maybe we can swap?"},
-    ],
-}

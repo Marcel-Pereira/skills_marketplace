@@ -2,18 +2,20 @@ from datetime import date
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from app.sample_data import MESSAGES
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app import db
-from app.models import Category, Listing, Skill, User
+from app.lessons import lesson_prompts
+from app.messaging import get_conversation, list_conversations, send_message
+from app.models import MAX_MESSAGE_LENGTH, Category, Listing, Skill, User
 from app.profile_forms import (
     COUNTRY_CODES, COUNTRY_OPTIONS, TIMEZONE_NAMES, TIMEZONE_OPTIONS,
     profile_values, validate_profile_details,
 )
+from app.security import require_form_token
 
 main = Blueprint("main", __name__)
 
@@ -482,30 +484,44 @@ def profile():
 @main.route("/messages")
 @login_required
 def messages():
-    """Everyone I have a chat with."""
-    return render_template("messages.html", conversations=MESSAGES)
+    """Everyone I have exchanged messages with, newest conversation first."""
+    return render_template("messages.html", conversations=list_conversations(current_user.id))
 
 
 @main.route("/chat/<name>", methods=["GET", "POST"])
 @login_required
 def chat(name):
-    """My chat with one person. "Connect" on the dashboard opens this page."""
+    """My chat with one person. "Connect" on the dashboard opens this page.
+
+    Only messages between me and this person are loaded, and the sender of a new message
+    is always me (the signed-in user), never something taken from the form. Lesson requests
+    and confirmations that wait for my answer are shown pinned at the top.
+    """
     # Check that the person exists in the database.
-    # The dashboard now displays real users instead of sample people.
     other_user = User.query.filter_by(username=name).first()
 
     if other_user is None or other_user.id == current_user.id:
         abort(404)
 
-    # Start an empty chat the first time someone connects
-    conversation = MESSAGES.setdefault(name, [])
-
+    status = 200
+    draft = ""
     if request.method == "POST":
-        # Messages are only kept in memory for now, so they disappear when the server restarts
-        conversation.append({"sender": "You", "text": request.form["text"]})
-        # Redirect after sending, so refreshing the page doesn't send the message twice
-        return redirect(url_for("main.chat", name=name))
+        require_form_token()
+        try:
+            send_message(current_user.id, other_user.id, request.form.get("text", ""))
+        except ValueError as error:
+            # Show the problem and keep what was typed, so a long message is not lost.
+            flash(str(error), "error")
+            draft = request.form.get("text", "")
+            status = 400
+        else:
+            # Redirect after sending, so refreshing the page doesn't send the message twice
+            return redirect(url_for("main.chat", name=name))
 
+    lesson_requests, lesson_confirmations = lesson_prompts(current_user.id, other_user.id)
     return render_template(
-        "chat.html", name=name, conversation=conversation, other_user=other_user
-    )
+        "chat.html", name=name, other_user=other_user, draft=draft,
+        conversation=get_conversation(current_user.id, other_user.id),
+        lesson_requests=lesson_requests, lesson_confirmations=lesson_confirmations,
+        max_length=MAX_MESSAGE_LENGTH,
+    ), status
