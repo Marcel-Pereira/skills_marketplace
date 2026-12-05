@@ -56,7 +56,9 @@
         <summary>By Skill{% if picked %} ({{ picked|length }}){% endif %}</summary>
 
         <div class="dropdown">
+          {# Enter would submit the form through the first "remove skill" chip and drop a picked skill #}
           <input type="search" id="skill-filter-search" onchange="event.stopPropagation()"
+                 onkeydown="if (event.key === 'Enter') event.preventDefault()"
                  placeholder="Search skills..."
                  aria-label="Search skills"
                  autocomplete="off">
@@ -74,7 +76,10 @@
               {% endfor %}
             </div>
           {% else %}
-            <p class="muted">{{ 'No one matches your profile skills yet.' if filter_mode == 'profile' else 'No skills available.' }}</p>
+            {# My Profile: either I have no skills saved, or nobody else has any of mine #}
+            {% if filter_mode != 'profile' %}<p class="muted">No skills available.</p>
+            {% elif not my_skills %}<p class="muted">No skills on your profile yet.</p>
+            {% else %}<p class="muted">No one matches your profile skills yet.</p>{% endif %}
           {% endfor %}
         </div>
       </details>

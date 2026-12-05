@@ -427,7 +427,8 @@ def dashboard():
         picked=picked,
         filter_open=filter_open,
         skill_groups=skill_groups,
-        matches=matches
+        matches=matches,
+        my_skills=my_skills
     )
 
 # --- Profile ---
