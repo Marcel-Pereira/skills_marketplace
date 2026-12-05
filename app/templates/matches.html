@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import signed_in_nav %}
+
+{% block title %}Matches{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+{% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
+{% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+  {# Same switch as the dashboard, with Both ways selected #}
+  <div class="page-top">
+    <div class="mode-switch">
+      <a href="{{ url_for('main.dashboard', mode='learner') }}">Learner</a>
+      <a href="{{ url_for('main.dashboard', mode='sharer') }}">Sharer</a>
+      <a href="{{ url_for('main.matches') }}" class="active">Both ways</a>
+    </div>
+  </div>
+
+  <h1>Find someone to learn from and teach</h1>
+
+  {% for match in matches %}
+    <div class="card">
+      <div class="card-header">
+        <h3>{{ match.name }}</h3>
+        <a class="button" href="{{ url_for('main.chat', name=match.name) }}">Connect</a>
+      </div>
+
+      <p>Can teach:
+        {% for skill in match.can_teach_me %}
+          <span class="chip match">{{ skill }}</span>
+        {% endfor %}
+      </p>
+
+      <p>Wants to learn:
+        {% for skill in match.wants_from_me %}
+          <span class="chip match">{{ skill }}</span>
+        {% endfor %}
+      </p>
+    </div>
+  {% else %}
+    <p class="muted">
+      No two-way matches yet. Try adding more skills to your
+      <a href="{{ url_for('main.profile', tab='skills') }}">profile</a>.
+    </p>
+  {% endfor %}
+</div>
+{% endblock %}

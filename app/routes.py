@@ -412,6 +412,57 @@ def dashboard():
         matches=matches
     )
 
+
+# --- Two-way Matches (Issue #44) ---
+
+@main.route("/matches")
+@login_required
+def matches():
+    """Show only people with a skill exchange in both directions."""
+    my_learns = set(get_user_skills(current_user, "learn"))
+    my_teaches = set(get_user_skills(current_user, "teach"))
+
+    people = {}
+
+    if my_learns and my_teaches:
+        listings = Listing.query.filter(
+            Listing.is_active.is_(True),
+            Listing.user_id != current_user.id
+        ).all()
+
+        for listing in listings:
+            skill = listing.skill.name
+
+            if listing.user_id not in people:
+                people[listing.user_id] = {
+                    "name": listing.user.username,
+                    "can_teach_me": set(),
+                    "wants_from_me": set(),
+                }
+
+            person = people[listing.user_id]
+
+            if listing.type == "teach" and skill in my_learns:
+                person["can_teach_me"].add(skill)
+
+            if listing.type == "learn" and skill in my_teaches:
+                person["wants_from_me"].add(skill)
+
+    results = []
+    for person in people.values():
+        if person["can_teach_me"] and person["wants_from_me"]:
+            person["can_teach_me"] = sorted(person["can_teach_me"])
+            person["wants_from_me"] = sorted(person["wants_from_me"])
+            results.append(person)
+
+    results.sort(key=lambda person: (
+        -(len(person["can_teach_me"]) + len(person["wants_from_me"])),
+        person["name"].lower()
+    ))
+
+    return render_template("matches.html", matches=results)
+
+
 # --- Profile ---
 
 @main.route("/profile", methods=["GET", "POST"])
