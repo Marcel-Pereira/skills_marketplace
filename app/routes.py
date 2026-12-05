@@ -2,18 +2,22 @@ from datetime import date
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from app.sample_data import MESSAGES
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app import db
-from app.models import Category, Listing, SecurityQuestion, Skill, User, normalize_string
+from app.lessons import lesson_prompts
+from app.messaging import get_conversation, list_conversations, send_message
+from app.models import (
+    MAX_MESSAGE_LENGTH, Category, Listing, SecurityQuestion, Skill, User, normalize_string,
+)
 from app.profile_forms import (
     COUNTRY_CODES, COUNTRY_OPTIONS, TIMEZONE_NAMES, TIMEZONE_OPTIONS,
     profile_account_values, profile_values, validate_profile_account, validate_profile_details,
 )
+from app.security import require_form_token
 
 main = Blueprint("main", __name__)
 
@@ -184,6 +188,7 @@ def logout():
 
 def get_categories():
     """The fixed catalog, for the pickers: every category with its skills."""
+    # `selectinload`` eagerly loads each category's skills upfront.
     return (Category.query.options(selectinload(Category.skills))
             .order_by(Category.name).all())
 
@@ -221,7 +226,7 @@ def picked_skills(field, categories):
 
 def min_skills_error(skills, purpose):
     """Error message when fewer than MIN_SKILLS were picked, otherwise None.
-    purpose finishes the sentence, e.g. "to learn" or "to teach"."""
+    purpose finishes the sentence, e.g. "to learn" or "to share"."""
     if len(skills) >= MIN_SKILLS:
         return None
     return f"Pick at least {MIN_SKILLS} skills {purpose} (you picked {len(skills)})."
@@ -301,7 +306,7 @@ def onboarding_learn():
 @main.route("/onboarding/teach", methods=["GET", "POST"])
 @login_required
 def onboarding_teach():
-    return onboarding_step(2, "What can you teach?", "teaches", "to teach", "main.dashboard")
+    return onboarding_step(2, "What can you share?", "teaches", "to share", "main.dashboard")
 
 
 # --- Dashboard ---
@@ -318,10 +323,10 @@ def dashboard():
     # Learners look for teachers. Sharers look for learners.
     if mode == "sharer":
         my_skills = get_user_skills(current_user, "teach")
-        their_type = "learn"
+        matching_listing_type = "learn"
     else:
         my_skills = get_user_skills(current_user, "learn")
-        their_type = "teach"
+        matching_listing_type = "teach"
 
     # Primary filter: Everyone ("default") or My Profile ("profile"); one is always selected.
     # Older links used filter=skill for By Skill; those now mean Everyone plus the picked skills.
@@ -338,6 +343,10 @@ def dashboard():
     if removed in picked:
         picked.remove(removed)
 
+    # An explicit state keeps removing a chip from reopening a closed dropdown.
+    open_state = request.args.get("open")
+    filter_open = open_state == "1" if open_state in ("0", "1") else bool(picked)
+
     if picked:
         wanted = picked            # people with at least one of the picked skills
     elif filter_mode == "profile":
@@ -345,20 +354,32 @@ def dashboard():
     else:
         wanted = None              # everyone with an active listing
 
-    # The By Skill list: every catalog skill for Everyone, only my own skills for My Profile.
-    skill_groups = []
-    for category in get_categories():
-        names = [skill.name for skill in category.skills
-                 if filter_mode != "profile" or skill.name in my_skills]
-        if names:
-            skill_groups.append((category.name, names))
-
     # Find active listings from other users in the database.
     listings = Listing.query.filter(
-        Listing.type == their_type,
+        Listing.type == matching_listing_type,
         Listing.is_active.is_(True),
         Listing.user_id != current_user.id
     ).all()
+
+    # Count distinct people for each skill in the current matching direction.
+    people_per_skill = {}
+    for listing in listings:
+        people_per_skill.setdefault(listing.skill.name, set()).add(listing.user_id)
+
+    # Offer available skills, keeping selected ones visible even at zero people.
+    # My Profile further limits the list to the signed-in user's relevant skills.
+    skill_groups = []
+    for category in get_categories():
+        skills = []
+        for skill in category.skills:
+            if (
+                (skill.name in people_per_skill or skill.name in picked)
+                and (filter_mode != "profile" or skill.name in my_skills)
+            ):
+                count = len(people_per_skill.get(skill.name, []))
+                skills.append((skill.name, count))
+        if skills:
+            skill_groups.append((category.name, skills))
 
     matches_by_user = {}
 
@@ -408,9 +429,62 @@ def dashboard():
         mode=mode,
         filter_mode=filter_mode,
         picked=picked,
+        filter_open=filter_open,
         skill_groups=skill_groups,
-        matches=matches
+        matches=matches,
+        my_skills=my_skills
     )
+
+
+# --- Two-way Matches (Issue #44) ---
+
+@main.route("/matches")
+@login_required
+def matches():
+    """Show only people with a skill exchange in both directions."""
+    my_learns = set(get_user_skills(current_user, "learn"))
+    my_teaches = set(get_user_skills(current_user, "teach"))
+
+    people = {}
+
+    if my_learns and my_teaches:
+        listings = Listing.query.filter(
+            Listing.is_active.is_(True),
+            Listing.user_id != current_user.id
+        ).all()
+
+        for listing in listings:
+            skill = listing.skill.name
+
+            if listing.user_id not in people:
+                people[listing.user_id] = {
+                    "name": listing.user.username,
+                    "can_teach_me": set(),
+                    "wants_from_me": set(),
+                }
+
+            person = people[listing.user_id]
+
+            if listing.type == "teach" and skill in my_learns:
+                person["can_teach_me"].add(skill)
+
+            if listing.type == "learn" and skill in my_teaches:
+                person["wants_from_me"].add(skill)
+
+    results = []
+    for person in people.values():
+        if person["can_teach_me"] and person["wants_from_me"]:
+            person["can_teach_me"] = sorted(person["can_teach_me"])
+            person["wants_from_me"] = sorted(person["wants_from_me"])
+            results.append(person)
+
+    results.sort(key=lambda person: (
+        -(len(person["can_teach_me"]) + len(person["wants_from_me"])),
+        person["name"].lower()
+    ))
+
+    return render_template("matches.html", matches=results)
+
 
 # --- Profile ---
 
@@ -424,9 +498,9 @@ def profile():
     The hidden "section" field says which form was sent. The Search button in the skills
     tab re-renders the page without saving or validating.
     """
-    active_tab = request.args.get("tab", "details")
+    active_tab = request.args.get("tab", "skills")
     if active_tab not in ("details", "skills"):
-        active_tab = "details"
+        active_tab = "skills"
     categories = get_categories()
     values = profile_values(current_user)
     account_values = profile_account_values(current_user)
@@ -450,6 +524,8 @@ def profile():
                           "teaches": get_user_skills(current_user, "teach")},
             categories=categories, pickers=pickers, min_skills=MIN_SKILLS,
             security_questions=security_questions,
+            # Which picker the Learn / Share switch shows (kept after a search or a refused save)
+            skills_view="teaches" if form and form.get("skills_view") == "teaches" else "learns",
         ), status
 
     if request.method == "POST":
@@ -489,7 +565,7 @@ def profile():
         if request.form.get("action") == "search":
             return render(learns, teaches, searching=True)
 
-        skill_errors = [min_skills_error(learns, "to learn"), min_skills_error(teaches, "to teach")]
+        skill_errors = [min_skills_error(learns, "to learn"), min_skills_error(teaches, "to share")]
         skill_errors = [error for error in skill_errors if error]
         if skill_errors:
             for error in skill_errors:
@@ -519,30 +595,44 @@ def profile():
 @main.route("/messages")
 @login_required
 def messages():
-    """Everyone I have a chat with."""
-    return render_template("messages.html", conversations=MESSAGES)
+    """Everyone I have exchanged messages with, newest conversation first."""
+    return render_template("messages.html", conversations=list_conversations(current_user.id))
 
 
 @main.route("/chat/<name>", methods=["GET", "POST"])
 @login_required
 def chat(name):
-    """My chat with one person. "Connect" on the dashboard opens this page."""
+    """My chat with one person. "Connect" on the dashboard opens this page.
+
+    Only messages between me and this person are loaded, and the sender of a new message
+    is always me (the signed-in user), never something taken from the form. Lesson requests
+    and confirmations that wait for my answer are shown pinned at the top.
+    """
     # Check that the person exists in the database.
-    # The dashboard now displays real users instead of sample people.
     other_user = User.query.filter_by(username=name).first()
 
     if other_user is None or other_user.id == current_user.id:
         abort(404)
 
-    # Start an empty chat the first time someone connects
-    conversation = MESSAGES.setdefault(name, [])
-
+    status = 200
+    draft = ""
     if request.method == "POST":
-        # Messages are only kept in memory for now, so they disappear when the server restarts
-        conversation.append({"sender": "You", "text": request.form["text"]})
-        # Redirect after sending, so refreshing the page doesn't send the message twice
-        return redirect(url_for("main.chat", name=name))
+        require_form_token()
+        try:
+            send_message(current_user.id, other_user.id, request.form.get("text", ""))
+        except ValueError as error:
+            # Show the problem and keep what was typed, so a long message is not lost.
+            flash(str(error), "error")
+            draft = request.form.get("text", "")
+            status = 400
+        else:
+            # Redirect after sending, so refreshing the page doesn't send the message twice
+            return redirect(url_for("main.chat", name=name))
 
+    lesson_requests, lesson_confirmations = lesson_prompts(current_user.id, other_user.id)
     return render_template(
-        "chat.html", name=name, conversation=conversation, other_user=other_user
-    )
+        "chat.html", name=name, other_user=other_user, draft=draft,
+        conversation=get_conversation(current_user.id, other_user.id),
+        lesson_requests=lesson_requests, lesson_confirmations=lesson_confirmations,
+        max_length=MAX_MESSAGE_LENGTH,
+    ), status

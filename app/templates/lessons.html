@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import signed_in_nav %}
+{% from "_macros.html" import signed_in_nav, lesson_action, lesson_when %}
 {% block title %}Your lessons{% endblock %}
 {% block page_styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/lessons.css') }}">
@@ -12,55 +12,81 @@
     <dl class="points-summary" aria-label="Your points">
       <div><dt>Balance</dt><dd>{{ current_user.points }} point{{ 's' if current_user.points != 1 }}</dd></div>
       <div><dt>Reserved for lessons</dt><dd>{{ current_user.reserved_points }} point{{ 's' if current_user.reserved_points != 1 }}</dd></div>
-      <div><dt>Available to book</dt><dd>{{ current_user.available_points }} point{{ 's' if current_user.available_points != 1 }}</dd></div>
+      <div><dt>Available to use</dt><dd>{{ current_user.available_points }} point{{ 's' if current_user.available_points != 1 }}</dd></div>
     </dl>
-    <p>Booking reserves one point. After the scheduled time, both people confirm the lesson happened. The learner then spends one point and the teacher earns one.</p>
+    <p>Either person can request a lesson from the chat. When the other person accepts, one point of the learner is reserved. After the scheduled time, both people confirm the lesson happened. The learner then spends one point and the teacher earns one.</p>
     <p class="muted">If one person has confirmed, the lesson stays pending and the point stays reserved until the other person confirms.</p>
+
+    <div class="filter-row" role="navigation" aria-label="Filter lessons by status">
+      {% for value, label in status_filters.items() %}
+        <a href="{{ url_for('lessons.index', status=value) if value != 'all' else url_for('lessons.index') }}"
+           class="{{ 'button' if selected_status == value else 'button secondary' }}"
+           {% if selected_status == value %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </div>
 
     {% for lesson in lessons %}
       {% set teaching = lesson.teacher_id == current_user.id %}
       {% set other_person = lesson.learner if teaching else lesson.teacher %}
-      {% set your_confirmation = lesson.teacher_confirmed_at if teaching else lesson.learner_confirmed_at %}
       <article class="card lesson-card" aria-labelledby="lesson-{{ lesson.id }}">
         <div class="lesson-heading">
           <h2 id="lesson-{{ lesson.id }}">{{ lesson.skill.name }}</h2>
           <span class="lesson-status">{{ lesson.status | capitalize }}</span>
         </div>
         <p>{{ 'Teaching' if teaching else 'Learning with' }} {{ other_person.username }}</p>
-        <p><time datetime="{{ lesson.scheduled_at.isoformat() }}Z">{{ lesson.scheduled_at.strftime('%d %B %Y at %H:%M') }}</time> UTC</p>
-        {% if lesson.status == 'scheduled' %}
+        <p>{{ lesson_when(lesson) }}</p>
+
+        {% if lesson.status == 'requested' %}
+          {% if lesson.requested_by_id == current_user.id %}
+            <p>You sent this request. Waiting for {{ other_person.username }} to answer.</p>
+          {% else %}
+            <p>{{ other_person.username }} proposed this lesson.{% if not teaching %} Accepting it reserves one of your points.{% endif %}</p>
+            {% if lesson.is_past %}
+              <p class="muted">The proposed time has passed. Decline it and propose a new time.</p>
+            {% endif %}
+          {% endif %}
+          <div class="actions lesson-actions">
+            {% if lesson.awaits_answer_from(current_user.id) and not lesson.is_past %}
+              {{ lesson_action('accept', lesson, 'Accept', next_url=lesson_list_url) }}
+            {% endif %}
+            {{ lesson_action('cancel', lesson, 'Decline' if lesson.awaits_answer_from(current_user.id) else 'Withdraw request', secondary=True, next_url=lesson_list_url) }}
+            <a href="{{ url_for('main.chat', name=other_person.username) }}">Open chat</a>
+          </div>
+
+        {% elif lesson.status == 'scheduled' %}
           <p>Teacher {{ 'confirmed' if lesson.teacher_confirmed_at else 'has not confirmed' }}. Learner {{ 'confirmed' if lesson.learner_confirmed_at else 'has not confirmed' }}.</p>
-          {% if your_confirmation %}
+          {% if lesson.has_confirmed(current_user.id) %}
             <p>You confirmed this lesson. Waiting for {{ other_person.username }}.</p>
           {% elif not lesson.can_confirm %}
             <p class="muted">Confirm after the scheduled time, once the lesson has happened.</p>
           {% endif %}
           <div class="actions lesson-actions">
-            {% if lesson.can_confirm and not your_confirmation %}
-              <form method="post" action="{{ url_for('lessons.confirm', lesson_id=lesson.id) }}">
-                <input type="hidden" name="lesson_form_token" value="{{ lesson_form_token }}">
-                <button type="submit">Confirm lesson happened</button>
-              </form>
+            {% if lesson.awaits_confirmation_from(current_user.id) %}
+              {{ lesson_action('confirm', lesson, 'Confirm lesson happened', next_url=lesson_list_url) }}
             {% endif %}
-            {% if not lesson.teacher_confirmed_at and not lesson.learner_confirmed_at %}
-              <form method="post" action="{{ url_for('lessons.cancel', lesson_id=lesson.id) }}">
-                <input type="hidden" name="lesson_form_token" value="{{ lesson_form_token }}">
-                <button type="submit" class="secondary">Cancel lesson</button>
-              </form>
+            {% if lesson.can_cancel %}
+              {{ lesson_action('cancel', lesson, 'Cancel lesson', secondary=True, next_url=lesson_list_url) }}
             {% endif %}
             <a href="{{ url_for('main.chat', name=other_person.username) }}">Open chat</a>
           </div>
-          {% if not lesson.teacher_confirmed_at and not lesson.learner_confirmed_at %}
+          {% if lesson.can_cancel %}
             <p class="muted">Either person can cancel before anyone confirms. The reserved point becomes available again.</p>
           {% endif %}
+
         {% elif lesson.status == 'completed' %}
           <p>{{ 'You earned one point.' if teaching else 'You spent one point.' }}</p>
+
         {% else %}
-          <p>The reserved point was released.</p>
+          {# A request that was declined or withdrawn never reserved a point; an accepted lesson did #}
+          <p>{% if lesson.accepted_at %}The reserved point was released.{% else %}This request was declined or withdrawn. No points were involved.{% endif %}</p>
         {% endif %}
       </article>
     {% else %}
-      <p>You have no lessons yet. <a href="{{ url_for('main.dashboard', mode='learner') }}">Find someone to learn from</a> and book a lesson from their chat.</p>
+      {% if selected_status == 'all' %}
+        <p>You have no lessons yet. <a href="{{ url_for('main.dashboard', mode='learner') }}">Find someone</a> and request a lesson from your chat with them.</p>
+      {% else %}
+        <p>No lessons match this filter. <a href="{{ url_for('lessons.index') }}">View all lessons</a>.</p>
+      {% endif %}
     {% endfor %}
   </div>
 {% endblock %}

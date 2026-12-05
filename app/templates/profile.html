@@ -12,8 +12,8 @@
         <p class="muted profile-identity">@{{ user.username }}</p>
       
         <nav class="mode-switch profile-tabs" aria-label="Profile sections">
-          <a href="{{ url_for('main.profile', tab='details') }}" class="{{ 'active' if active_tab == 'details' }}" {% if active_tab == 'details' %}aria-current="page"{% endif %}>Personal details</a>
           <a href="{{ url_for('main.profile', tab='skills') }}" class="{{ 'active' if active_tab == 'skills' }}" {% if active_tab == 'skills' %}aria-current="page"{% endif %}>Skills</a>
+          <a href="{{ url_for('main.profile', tab='details') }}" class="{{ 'active' if active_tab == 'details' }}" {% if active_tab == 'details' %}aria-current="page"{% endif %}>Personal details</a>
         </nav>
       
         {% if active_tab == 'details' %}
@@ -114,12 +114,22 @@
           <p class="muted">Change your skills any time; the dashboard uses them to find your matches.</p>
           <form method="post" action="{{ url_for('main.profile', tab='skills') }}" class="profile-skills" data-saved="{{ saved_skills|tojson|forceescape }}">
             <input type="hidden" name="section" value="skills">
-            <section class="card profile-section" aria-labelledby="learn-skills">
+
+            {# One picker at a time. The two radio buttons are the switch (styled like the dashboard's);
+               CSS shows the picker whose radio is checked, so it works without JavaScript. #}
+            <input type="radio" class="view-toggle" name="skills_view" value="learns" id="view-learns" {% if skills_view == 'learns' %}checked{% endif %}>
+            <input type="radio" class="view-toggle" name="skills_view" value="teaches" id="view-teaches" {% if skills_view == 'teaches' %}checked{% endif %}>
+            <div class="mode-switch skills-switch">
+              <label for="view-learns">Learn</label>
+              <label for="view-teaches">Share</label>
+            </div>
+
+            <section class="card profile-section skills-learns" aria-labelledby="learn-skills">
               <h2 id="learn-skills">What do you want to learn?</h2>
               {{ chip_picker("learns", categories, pickers.learns) }}
             </section>
-            <section class="card profile-section" aria-labelledby="teach-skills">
-              <h2 id="teach-skills">What can you teach?</h2>
+            <section class="card profile-section skills-teaches" aria-labelledby="teach-skills">
+              <h2 id="teach-skills">What can you share?</h2>
               {{ chip_picker("teaches", categories, pickers.teaches) }}
             </section>
             {# Only shows once the picked skills differ from the saved ones. Nothing is saved until it's clicked. #}

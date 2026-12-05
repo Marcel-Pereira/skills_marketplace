@@ -55,9 +55,26 @@ def test_profile_requires_login(client, method):
     assert parse_qs(destination.query)["next"] == ["/profile"]
 
 
-@pytest.mark.parametrize("query", ["", "?tab=details", "?tab=unknown"])
-def test_profile_defaults_to_personal_details(authenticated_client, user_data, query):
-    response = authenticated_client.get("/profile" + query)
+@pytest.mark.parametrize("query", ["", "?tab=unknown"])
+def test_profile_defaults_to_skills(authenticated_client, user_data, query):
+    """Skills is the first tab and opens by default, on the Learn picker."""
+    page = authenticated_client.get("/profile" + query).get_data(as_text=True)
+
+    active_link = re.search(r'<a\b[^>]*href="/profile\?tab=skills"[^>]*>', page)
+    assert 'aria-current="page"' in active_link.group()
+    assert page.index('href="/profile?tab=skills"') < page.index('href="/profile?tab=details"')
+    assert re.search(r'id="view-learns"\s+checked', page)
+
+
+def test_skills_switch_stays_on_share_after_a_search(authenticated_client, sample_skills):
+    page = authenticated_client.post("/profile?tab=skills", data={
+        "section": "skills", "skills_view": "teaches", "action": "search", "teaches_q": "py",
+    }).get_data(as_text=True)
+    assert re.search(r'id="view-teaches"\s+checked', page)
+
+
+def test_personal_details_tab(authenticated_client, user_data):
+    response = authenticated_client.get("/profile?tab=details")
     page = response.get_data(as_text=True)
 
     assert response.status_code == 200
@@ -87,7 +104,7 @@ def test_skills_tab_shows_existing_skill_form(authenticated_client, sample_skill
     assert 'aria-current="page"' in active_link.group()
     assert 'name="section" value="skills"' in page
     assert "What do you want to learn?" in page
-    assert "What can you teach?" in page
+    assert "What can you share?" in page
     assert 'value="Spanish" checked' in page
     assert "Save skills" in page
     assert "Save and filter by these" not in page
@@ -98,7 +115,7 @@ def test_skills_tab_shows_existing_skill_form(authenticated_client, sample_skill
 def test_personal_details_are_populated_from_saved_account(
     authenticated_client, saved_profile
 ):
-    page = authenticated_client.get("/profile").get_data(as_text=True)
+    page = authenticated_client.get("/profile?tab=details").get_data(as_text=True)
 
     assert saved_profile["bio"] in page
     assert 'value="1995-06-15"' in page
@@ -173,7 +190,7 @@ def test_existing_legacy_country_and_timezone_survive_form_roundtrip(
         user.timezone = legacy_values["timezone"]
         db.session.commit()
 
-    page = authenticated_client.get("/profile").get_data(as_text=True)
+    page = authenticated_client.get("/profile?tab=details").get_data(as_text=True)
     for value in legacy_values.values():
         assert re.search(rf'<option\b[^>]*value="{value}"[^>]*selected', page)
 
