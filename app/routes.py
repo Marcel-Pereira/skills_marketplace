@@ -15,7 +15,8 @@ from app.models import (
 )
 from app.profile_forms import (
     COUNTRY_CODES, COUNTRY_OPTIONS, TIMEZONE_NAMES, TIMEZONE_OPTIONS,
-    profile_account_values, profile_values, validate_profile_account, validate_profile_details,
+    about_person, profile_account_values, profile_values,
+    validate_profile_account, validate_profile_details,
 )
 from app.security import require_form_token
 
@@ -399,6 +400,8 @@ def dashboard():
             matches_by_user[user.id] = {
                 "person": {
                     "name": user.username,
+                    "about": about_person(user),
+                    "bio": (user.bio or "").strip(),
                     "teaches": get_user_skills(user, "teach"),
                     "learns": get_user_skills(user, "learn"),
                 },
@@ -459,6 +462,8 @@ def matches():
             if listing.user_id not in people:
                 people[listing.user_id] = {
                     "name": listing.user.username,
+                    "about": about_person(listing.user),
+                    "bio": (listing.user.bio or "").strip(),
                     "can_teach_me": set(),
                     "wants_from_me": set(),
                 }

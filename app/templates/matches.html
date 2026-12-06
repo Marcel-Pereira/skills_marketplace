@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import signed_in_nav %}
+{% from "_macros.html" import signed_in_nav, person_header %}
 
 {% block title %}Matches{% endblock %}
 {% block page_styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <script src="{{ url_for('static', filename='js/profile-cards.js') }}" defer></script>
 {% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
 {% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
@@ -23,10 +24,7 @@
 
   {% for match in matches %}
     <div class="card">
-      <div class="card-header">
-        <h3>{{ match.name }}</h3>
-        <a class="button" href="{{ url_for('main.chat', name=match.name) }}">Connect</a>
-      </div>
+      {{ person_header(match) }}
 
       <p>Can teach:
         {% for skill in match.can_teach_me %}

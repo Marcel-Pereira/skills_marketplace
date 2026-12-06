@@ -21,7 +21,20 @@
 .dashboard .dropdown .category-title { display: block; margin: 14px 6px 2px; font-size: 0.9em; font-weight: 600; color: #555; }
 .dashboard .dropdown .skill-count { margin-left: auto; color: #777; font-size: 0.85em; }
 .dashboard .chip.match { background: #222; color: #fff; border-color: #222; }
-.dashboard .card-header { display: flex; justify-content: space-between; align-items: center; }
+.dashboard .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.dashboard .card-header > .button { flex-shrink: 0; }
+
+/* Name and optional profile details share a row when there is room. */
+.dashboard .person-title { display: flex; flex: 1 1 260px; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.dashboard .person-title h3 { overflow-wrap: anywhere; }
+.dashboard .person-meta { color: #555; font-size: 0.9em; }
+
+/* Select the two-line bio preview to expand or collapse it. */
+.dashboard .person-bio { display: block; width: 100%; margin: 8px 0 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.dashboard .bio-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dashboard .person-bio.expanded .bio-text { display: block; }
+.dashboard .person-bio:disabled { cursor: default; }
+.dashboard .bio-toggle-label:not([hidden]) { display: block; margin-top: 4px; color: #00e; text-decoration: underline; }
 
 /* Keep the dropdown within the row when narrow screens wrap the filter buttons. */
 @media (max-width: 600px) {
