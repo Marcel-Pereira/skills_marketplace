@@ -73,3 +73,33 @@ def test_outsider_chat_shows_no_lesson_steps(app, authenticated_client, people):
     requested_lesson(app, authenticated_client, people)
     outsider = signed_in_client(app, "points-outsider")
     assert "lesson-event" not in outsider.get("/chat/test-user").get_data(as_text=True)
+
+
+def test_cancelled_accepted_lesson_says_so_on_the_accepted_line(app, authenticated_client, people):
+    teacher = signed_in_client(app, "points-teacher")
+    lesson_id = scheduled_lesson(app, authenticated_client, teacher, people)
+    post_form(authenticated_client, f"/lessons/{lesson_id}/cancel")
+    page = authenticated_client.get("/chat/points-teacher").get_data(as_text=True)
+    accepted_line = page[page.index("accepted the Piano lesson"):]
+    assert "Cancelled." in accepted_line[:accepted_line.index("View lesson")]
+
+
+def test_first_confirmation_shows_in_both_chats(app, authenticated_client, people):
+    teacher = signed_in_client(app, "points-teacher")
+    lesson_id = scheduled_lesson(app, authenticated_client, teacher, people, past=True)
+    post_form(authenticated_client, f"/lessons/{lesson_id}/confirm")
+    learner_chat = authenticated_client.get("/chat/points-teacher").get_data(as_text=True)
+    teacher_chat = teacher.get("/chat/test-user").get_data(as_text=True)
+    assert "You confirmed the Piano lesson happened." in learner_chat
+    assert "Waiting for points-teacher." in learner_chat
+    assert "test-user confirmed the Piano lesson happened." in teacher_chat
+    assert "Waiting for you." in teacher_chat
+
+
+def test_timezone_warning_stays_next_to_the_other_persons_time(app, authenticated_client, people):
+    with app.app_context():
+        db.session.get(User, people["teacher"]).timezone = "Europe/Madrid"
+        db.session.commit()
+    page = authenticated_client.get(f"/lessons/request/{people['teacher']}").get_data(as_text=True)
+    assert "Your timezone isn't set" in page
+    assert 'id="lesson-time-theirs"' in page  # the script writes the other person's time here
