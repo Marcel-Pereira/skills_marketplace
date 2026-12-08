@@ -146,7 +146,8 @@ def seed_demo():
                 db.session.add(Listing(user_id=user.id, skill_id=skills[skill_name].id, type=kind))
         users[name] = user
 
-    now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+    # Whole minutes, like times typed in the request form, so demo lessons can be matched exactly.
+    now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, second=0, microsecond=0)
     for teacher, learner, skill, requested_by, hours, status, confirmed in LESSONS:
         when = now + dt.timedelta(hours=hours)
         lesson = Lesson(teacher_id=users[teacher].id, learner_id=users[learner].id,

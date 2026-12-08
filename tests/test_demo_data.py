@@ -53,3 +53,9 @@ def test_seed_demo_command_loads_catalog_and_people(app):
     result = app.test_cli_runner().invoke(args=["seed-demo"])
     assert "Added demo accounts" in result.output
     assert "already there" in app.test_cli_runner().invoke(args=["seed-demo"]).output
+
+
+def test_lesson_times_are_whole_minutes(app, demo):
+    # The request form only takes whole minutes, so demo times shouldn't have seconds.
+    with app.app_context():
+        assert all(lesson.scheduled_at.second == 0 for lesson in Lesson.query.all())
