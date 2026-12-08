@@ -67,7 +67,7 @@
               let utc = wall - offsetMinutes(wall, input.dataset.myZone) * 60000;
               utc = wall - offsetMinutes(utc, input.dataset.myZone) * 60000;  // second pass for daylight saving edges
               const theirs = new Intl.DateTimeFormat("en-GB", {timeZone: theirZone, weekday: "short", day: "numeric",
-                month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short"}).format(utc);
+                month: "short", hour: "2-digit", minute: "2-digit"}).format(utc);
               document.getElementById("lesson-time-theirs").textContent = "That's " + theirs + " for " + input.dataset.theirName + ".";
             }
             input.addEventListener("input", update);
