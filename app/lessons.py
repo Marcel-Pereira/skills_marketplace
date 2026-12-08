@@ -331,8 +331,8 @@ def lesson_prompts(user_id, other_id):
 
 def lesson_events(user_id, other_id):
     """Every lesson step between these two people, for the chat: who asked, who accepted,
-    and when it was completed. Returns a list of ``(time, step, lesson)`` with step one of
-    "requested", "accepted" or "completed". Cancelled lessons keep their "requested" line,
+    who confirmed first, and when it was completed. Returns a list of ``(time, step, lesson)``
+    with step one of "requested", "accepted", "confirmed" or "completed". Cancelled lessons keep their "requested" line,
     which then says it was cancelled (there is no cancel time saved).
     """
     between_them = or_(
@@ -345,6 +345,12 @@ def lesson_events(user_id, other_id):
                            ("completed", lesson.completed_at)):
             if time is not None:
                 events.append((time.replace(tzinfo=None), step, lesson))
+        # While only one person has confirmed, show that confirmation (once both have,
+        # the "completed" line says it all).
+        if lesson.status == "scheduled":
+            first = lesson.teacher_confirmed_at or lesson.learner_confirmed_at
+            if first is not None:
+                events.append((first.replace(tzinfo=None), "confirmed", lesson))
     return events
 
 

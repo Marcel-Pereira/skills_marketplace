@@ -35,15 +35,21 @@
         {# A lesson step, shown in the middle for both people, with a link to the lesson #}
         {% set lesson = item %}
         {% set i_teach = lesson.teacher_id == current_user.id %}
+        {# For a "confirmed" step: whether I am the one who confirmed #}
+        {% set item_by_me = (lesson.teacher_confirmed_at if i_teach else lesson.learner_confirmed_at) is not none %}
         <p class="lesson-event">
           {% if kind == 'requested' %}
             {{ 'You' if lesson.requested_by_id == current_user.id else name }}
             asked for a {{ lesson.skill.name }} lesson
             ({{ 'you teach' if i_teach else 'you learn' }}) on {{ lesson.scheduled_at | local('%a %d %b, %H:%M') }}.
-            {% if lesson.status == 'cancelled' %}Cancelled.{% endif %}
+            {% if lesson.status == 'cancelled' and not lesson.accepted_at %}Cancelled.{% endif %}
           {% elif kind == 'accepted' %}
             {{ name if lesson.requested_by_id == current_user.id else 'You' }}
             accepted the {{ lesson.skill.name }} lesson on {{ lesson.scheduled_at | local('%a %d %b, %H:%M') }}.
+            {% if lesson.status == 'cancelled' %}Cancelled.{% endif %}
+          {% elif kind == 'confirmed' %}
+            {{ 'You' if item_by_me else name }} confirmed the {{ lesson.skill.name }} lesson happened.
+            Waiting for {{ name if item_by_me else 'you' }}.
           {% else %}
             {{ lesson.skill.name }} lesson completed. {{ 'You earned' if i_teach else 'You spent' }} 1 point.
           {% endif %}
