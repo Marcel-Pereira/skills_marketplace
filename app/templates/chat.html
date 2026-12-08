@@ -12,8 +12,16 @@
   <div id="live-prompts">{% include "_lesson_prompts.html" %}</div>
 
   <p><a href="{{ url_for('main.messages') }}">← All messages</a></p>
-  <h1>{{ name }}</h1>
-  <p><a class="button secondary" href="{{ url_for('lessons.new_request', other_id=other_user.id) }}">Request a lesson</a></p>
+  {# Who I'm talking to: name, country and local time, and Request a lesson right next to them.
+     Their bio sits under it, and a line separates all this from the messages. #}
+  <div class="chat-header">
+    <div class="person-title">
+      <h1>{{ name }}</h1>
+      {% if about %}<span class="person-meta">{{ about }}</span>{% endif %}
+      <a class="button secondary" href="{{ url_for('lessons.new_request', other_id=other_user.id) }}">Request a lesson</a>
+    </div>
+    {% if bio %}<p class="person-bio">{{ bio }}</p>{% endif %}
+  </div>
 
   {# My messages sit on the right in dark, theirs on the left in grey #}
   <div class="chat" id="live-chat">

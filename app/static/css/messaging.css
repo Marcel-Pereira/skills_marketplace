@@ -3,6 +3,11 @@
 .conversation p { margin: 4px 0 0; }
 
 /* Chat layout, bubbles and composer stay inside the chat page wrapper. */
+.chat-page .chat-header { padding-bottom: 16px; border-bottom: 1px solid #ddd; }
+.chat-page .person-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; overflow-wrap: anywhere; }
+.chat-page .person-title h1 { margin: 0; }
+.chat-page .person-meta { color: #555; }
+.chat-page .person-bio { max-width: 60ch; margin: 8px 0 0; color: #555; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-page .chat { display: flex; flex-direction: column; gap: 8px; margin: 24px 0; }
 .chat-page .message { max-width: 70%; margin: 0; padding: 8px 14px; border-radius: 12px; background: #f0f0f0; align-self: flex-start; overflow-wrap: anywhere; }
 .chat-page .message-time { display: block; margin-top: 2px; font-size: 0.75em; opacity: 0.6; }

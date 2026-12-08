@@ -634,6 +634,7 @@ def chat(name):
     lesson_requests, lesson_confirmations = lesson_prompts(current_user.id, other_user.id)
     return render_template(
         "chat.html", name=name, other_user=other_user, draft=draft,
+        about=about_person(other_user), bio=(other_user.bio or "").strip(),
         conversation=get_conversation(current_user.id, other_user.id),
         lesson_requests=lesson_requests, lesson_confirmations=lesson_confirmations,
         max_length=MAX_MESSAGE_LENGTH,
