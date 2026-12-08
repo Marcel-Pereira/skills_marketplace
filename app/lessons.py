@@ -456,9 +456,13 @@ def confirm(lesson_id):
 def cancel(lesson_id):
     """Decline a request, withdraw my own request, or cancel a lesson nobody confirmed."""
     try:
-        cancel_lesson(lesson_id, current_user.id)
+        lesson = cancel_lesson(lesson_id, current_user.id)
     except ValueError as error:
         flash(str(error), "error")
         return render_lessons(400)
-    flash("Lesson cancelled. Any reserved point is available again.", "success")
+    # Only an accepted lesson had a reserved point; a declined or withdrawn request had none.
+    if lesson.accepted_at:
+        flash("Lesson cancelled. The reserved point is available again.", "success")
+    else:
+        flash("Request cancelled. No points were involved.", "success")
     return go_back("lessons.index")
