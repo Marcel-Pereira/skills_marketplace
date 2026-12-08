@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app import db
-from app.lessons import lesson_prompts
+from app.lessons import lesson_events, lesson_prompts
 from app.messaging import get_conversation, list_conversations, send_message
 from app.models import (
     MAX_MESSAGE_LENGTH, Category, Listing, SecurityQuestion, Skill, User, normalize_string,
@@ -632,10 +632,19 @@ def chat(name):
             return redirect(url_for("main.chat", name=name))
 
     lesson_requests, lesson_confirmations = lesson_prompts(current_user.id, other_user.id)
+
+    # Messages and lesson steps (requested, accepted, completed) in one list, oldest first,
+    # so the chat shows what happened to each lesson right where it happened.
+    messages = get_conversation(current_user.id, other_user.id)
+    timeline = [(message.created_at, "message", message) for message in messages]
+    timeline += [(time, step, lesson)
+                 for time, step, lesson in lesson_events(current_user.id, other_user.id)]
+    timeline.sort(key=lambda item: item[0])
+
     return render_template(
         "chat.html", name=name, other_user=other_user, draft=draft,
         about=about_person(other_user), bio=(other_user.bio or "").strip(),
-        conversation=get_conversation(current_user.id, other_user.id),
+        timeline=timeline,
         lesson_requests=lesson_requests, lesson_confirmations=lesson_confirmations,
         max_length=MAX_MESSAGE_LENGTH,
     ), status

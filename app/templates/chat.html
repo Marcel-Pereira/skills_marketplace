@@ -25,11 +25,31 @@
 
   {# My messages sit on the right in dark, theirs on the left in grey #}
   <div class="chat" id="live-chat">
-    {% for message in conversation %}
-      <p class="message {{ 'mine' if message.sender_id == current_user.id }}">
-        {{ message.body }}
-        <time class="message-time" datetime="{{ message.created_at.isoformat() }}Z">{{ message.created_at | local('%d %b %H:%M') }}</time>
-      </p>
+    {% for time, kind, item in timeline %}
+      {% if kind == 'message' %}
+        <p class="message {{ 'mine' if item.sender_id == current_user.id }}">
+          {{ item.body }}
+          <time class="message-time" datetime="{{ time.isoformat() }}Z">{{ time | local('%d %b %H:%M') }}</time>
+        </p>
+      {% else %}
+        {# A lesson step, shown in the middle for both people, with a link to the lesson #}
+        {% set lesson = item %}
+        {% set i_teach = lesson.teacher_id == current_user.id %}
+        <p class="lesson-event">
+          {% if kind == 'requested' %}
+            {{ 'You' if lesson.requested_by_id == current_user.id else name }}
+            asked for a {{ lesson.skill.name }} lesson
+            ({{ 'you teach' if i_teach else 'you learn' }}) on {{ lesson.scheduled_at | local('%a %d %b, %H:%M') }}.
+            {% if lesson.status == 'cancelled' %}Cancelled.{% endif %}
+          {% elif kind == 'accepted' %}
+            {{ name if lesson.requested_by_id == current_user.id else 'You' }}
+            accepted the {{ lesson.skill.name }} lesson on {{ lesson.scheduled_at | local('%a %d %b, %H:%M') }}.
+          {% else %}
+            {{ lesson.skill.name }} lesson completed. {{ 'You earned' if i_teach else 'You spent' }} 1 point.
+          {% endif %}
+          <a href="{{ url_for('lessons.index') }}#lesson-{{ lesson.id }}">View lesson</a>
+        </p>
+      {% endif %}
     {% else %}
       <p class="muted">Say hi to {{ name }} and tell them what you'd like to learn or share.</p>
     {% endfor %}

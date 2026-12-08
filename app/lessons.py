@@ -329,6 +329,25 @@ def lesson_prompts(user_id, other_id):
     return requests, confirmations
 
 
+def lesson_events(user_id, other_id):
+    """Every lesson step between these two people, for the chat: who asked, who accepted,
+    and when it was completed. Returns a list of ``(time, step, lesson)`` with step one of
+    "requested", "accepted" or "completed". Cancelled lessons keep their "requested" line,
+    which then says it was cancelled (there is no cancel time saved).
+    """
+    between_them = or_(
+        and_(Lesson.teacher_id == user_id, Lesson.learner_id == other_id),
+        and_(Lesson.teacher_id == other_id, Lesson.learner_id == user_id),
+    )
+    events = []
+    for lesson in Lesson.query.filter(between_them).options(selectinload(Lesson.skill)).all():
+        for step, time in (("requested", lesson.created_at), ("accepted", lesson.accepted_at),
+                           ("completed", lesson.completed_at)):
+            if time is not None:
+                events.append((time.replace(tzinfo=None), step, lesson))
+    return events
+
+
 # --- Pages ---
 
 def render_lessons(status=200):
