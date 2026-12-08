@@ -44,6 +44,9 @@ def create_app(test_config=None):
         seed_security_questions()
         print("Seeded categories, skills, and security questions.")
 
+    with app.app_context():
+        db.create_all()
+
     from flask import render_template, request
     from flask_login import current_user
 
@@ -55,12 +58,11 @@ def create_app(test_config=None):
             response.headers["Cache-Control"] = "no-store"
         return response
 
-    # A plain page in the site's style instead of Flask's bare "Not Found".
+    # A plain page in the site's style instead of Flask's bare "Not Found", also used when
+    # someone opens an address that only accepts forms (like /lessons/5/accept).
     @app.errorhandler(404)
+    @app.errorhandler(405)
     def not_found(error):
-        return render_template("not_found.html"), 404
-
-    with app.app_context():
-        db.create_all()
+        return render_template("not_found.html"), error.code
 
     return app
