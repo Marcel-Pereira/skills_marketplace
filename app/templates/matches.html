@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import signed_in_nav, person_header %}
+{% from "_macros.html" import signed_in_nav, person_header, points_balance %}
 
 {% block title %}Matches{% endblock %}
 {% block page_styles %}
@@ -18,9 +18,20 @@
       <a href="{{ url_for('main.dashboard', mode='sharer') }}">Sharer</a>
       <a href="{{ url_for('main.matches') }}" class="active">Both ways</a>
     </div>
+    {{ points_balance(current_user) }}
   </div>
 
   <h1>Find someone to learn from and teach</h1>
+
+  {# Both ways always uses my own profile skills, so the only filter is by skill #}
+  {% if match_skills %}
+    <div class="filter-row" role="navigation" aria-label="Filter matches by skill">
+      <a href="{{ url_for('main.matches') }}" class="{{ 'button' if not picked_skill else 'button secondary' }}">All skills</a>
+      {% for skill in match_skills %}
+        <a href="{{ url_for('main.matches', skill=skill) }}" class="{{ 'button' if picked_skill == skill else 'button secondary' }}">{{ skill }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
 
   {% for match in matches %}
     <div class="card">
