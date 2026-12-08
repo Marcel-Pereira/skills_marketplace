@@ -130,6 +130,17 @@ def request_lesson(requester_id, other_id, role, skill_id, scheduled_at, booking
     # (The real reservation happens, atomically, when the request is accepted.)
     if role == LEARN and learner.available_points < 1:
         raise ValueError("You need one available point to ask for a lesson.")
+    # The same two people can't have two open lessons at the same time (whatever the skill).
+    same_time = Lesson.query.filter(
+        or_(
+            and_(Lesson.teacher_id == teacher_id, Lesson.learner_id == learner_id),
+            and_(Lesson.teacher_id == learner_id, Lesson.learner_id == teacher_id),
+        ),
+        Lesson.scheduled_at == scheduled_at,
+        Lesson.status.in_(("requested", "scheduled")),
+    ).first()
+    if same_time is not None:
+        raise ValueError("You already have a lesson with this person at that time. Pick another time.")
 
     try:
         lesson = Lesson(
