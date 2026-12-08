@@ -9,13 +9,18 @@
 {% block content %}
   <div class="lessons-page">
     <h1>Your lessons</h1>
-    <dl class="points-summary" aria-label="Your points">
-      <div><dt>Balance</dt><dd>{{ current_user.points }} point{{ 's' if current_user.points != 1 }}</dd></div>
-      <div><dt>Reserved for lessons</dt><dd>{{ current_user.reserved_points }} point{{ 's' if current_user.reserved_points != 1 }}</dd></div>
-      <div><dt>Available to use</dt><dd>{{ current_user.available_points }} point{{ 's' if current_user.available_points != 1 }}</dd></div>
-    </dl>
-    <p>Either person can request a lesson from the chat. When the other person accepts, one point of the learner is reserved. After the scheduled time, both people confirm the lesson happened. The learner then spends one point and the teacher earns one.</p>
-    <p class="muted">If one person has confirmed, the lesson stays pending and the point stays reserved until the other person confirms.</p>
+    {# The balance, with the two points rules right under it. Each rule links to the dashboard to act on it. #}
+    <div class="points-box">
+      <dl class="points-summary" aria-label="Your points">
+        <div><dt>Balance</dt><dd>{{ current_user.points }} point{{ 's' if current_user.points != 1 }}</dd></div>
+        <div><dt>Reserved for lessons</dt><dd>{{ current_user.reserved_points }} point{{ 's' if current_user.reserved_points != 1 }}</dd></div>
+        <div><dt>Available to use</dt><dd>{{ current_user.available_points }} point{{ 's' if current_user.available_points != 1 }}</dd></div>
+      </dl>
+      <ul class="points-rule">
+        <li>Share a skill: you earn 1 point. <a href="{{ url_for('main.dashboard', mode='sharer') }}">Find someone to share with</a></li>
+        <li>Learn a skill: you spend 1 point. <a href="{{ url_for('main.dashboard', mode='learner') }}">Find someone to learn from</a></li>
+      </ul>
+    </div>
 
     <div class="filter-row" role="navigation" aria-label="Filter lessons by status">
       {% for value, label in status_filters.items() %}
