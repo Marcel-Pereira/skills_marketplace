@@ -45,6 +45,7 @@
           {% elif not their_zone %}{{ other.username }} hasn't set a timezone, so agree on the time in the chat.
           {% else %}Pick a time to see it for {{ other.username }} too.{% endif %}
         </p>
+        <p class="muted" id="lesson-time-theirs"></p>
         <script>
           // Show the picked time for the other person too, using the browser's built-in timezone
           // support (no API). The server does the real conversion when the form is sent.
@@ -67,7 +68,7 @@
               utc = wall - offsetMinutes(utc, input.dataset.myZone) * 60000;  // second pass for daylight saving edges
               const theirs = new Intl.DateTimeFormat("en-GB", {timeZone: theirZone, weekday: "short", day: "numeric",
                 month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short"}).format(utc);
-              document.getElementById("lesson-time-help").textContent = "That's " + theirs + " for " + input.dataset.theirName + ".";
+              document.getElementById("lesson-time-theirs").textContent = "That's " + theirs + " for " + input.dataset.theirName + ".";
             }
             input.addEventListener("input", update);
             update();
