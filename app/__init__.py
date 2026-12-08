@@ -55,6 +55,11 @@ def create_app(test_config=None):
             response.headers["Cache-Control"] = "no-store"
         return response
 
+    # A plain page in the site's style instead of Flask's bare "Not Found".
+    @app.errorhandler(404)
+    def not_found(error):
+        return render_template("not_found.html"), 404
+
     with app.app_context():
         db.create_all()
 
