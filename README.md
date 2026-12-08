@@ -10,7 +10,7 @@ Use Python 3.12. On macOS/Linux:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python -m flask --app app seed
+python -m flask --app app seed-demo
 python run.py
 ```
 
@@ -19,11 +19,38 @@ On Windows (PowerShell), you can run the virtual environment's Python directly:
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m flask --app app seed
+.\.venv\Scripts\python.exe -m flask --app app seed-demo
 .\.venv\Scripts\python.exe run.py
 ```
 
-Then open http://127.0.0.1:5001.
+Then open http://127.0.0.1:5001. You can sign up with your own account, or sign in with
+one of the demo accounts below.
+
+`seed-demo` loads the skill catalog and the demo accounts. To start with an empty app
+instead, run `python -m flask --app app seed` (catalog only).
+
+### Demo accounts
+
+Every password is `demo1234` (security answer: `demo`). They are made-up people from
+different countries and timezones, with bios, skills, chats and lessons, so every page has
+something to show.
+
+| Username | Teaches | Wants to learn | Shows |
+|---|---|---|---|
+| demo | Python, Statistics, Excel | Spanish, Guitar, Graphic Design | Every lesson state: a request to answer, one waiting on carmen, an accepted lesson, past lessons to confirm, a completed one and a cancelled one. Two-way matches with carmen, mateo, alex, maria_fernanda_gonzalez |
+| broke | Chess, Trivia, Board Games | Python, Piano, Cooking | 0 available points (all 3 reserved), so it can't ask to learn |
+| alex | Guitar, Music Theory, Chess | Spanish, Cooking, Statistics | An empty profile (no country, timezone or bio) |
+| fatima | Baking, French, Arabic | Digital Marketing, Photography, Python | A long bio ("Read more") |
+| maria_fernanda_gonzalez | Spanish, Salsa, Mexican Cuisine | English, Python, Photography | A long username |
+| mateo, carmen, linh, jiwoo, amara, hiroshi, priya, lucas, sofia, omar, chloe, noah | 3 to 4 each | 3 each | Ordinary people with chats and some finished lessons |
+
+If you sign up yourself, these skills have the most people to match with:
+to learn, Spanish, Excel, Python, Guitar, Statistics, Cooking, French; to share, Python,
+Spanish, Guitar, English, Photography, Cooking. To try both sides of a lesson (ask and
+accept), sign up a second account in a private window or log in as a demo account.
+
+Lesson times are set when the demo data is loaded. To reset everything, stop the app,
+delete `instance/skills.db` and run `seed-demo` again.
 
 ### Load the skill catalog
 
@@ -99,6 +126,7 @@ The Makefile selects `.venv/bin/python` on macOS/Linux and
 ```bash
 make setup  # create the virtual environment and install dependencies
 make seed   # load the fixed skill categories and skills
+make seed-demo  # load the catalog plus the demo accounts, chats and lessons
 make dev    # start the app on port 5001 with hot reload
 make test   # run tests
 ```
@@ -163,6 +191,9 @@ activation, use `.\.venv\Scripts\python.exe -m pytest tests/test_screens.py`.
 docker build -t skills-marketplace .
 docker run -p 5001:5001 skills-marketplace
 ```
+
+The container loads the skill catalog and the demo accounts on start, then serves the app
+at http://127.0.0.1:5001. Each new container starts with fresh demo data.
 
 ## Layout
 
