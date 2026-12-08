@@ -44,6 +44,17 @@ def create_app(test_config=None):
         seed_security_questions()
         print("Seeded categories, skills, and security questions.")
 
+    from flask import render_template, request
+    from flask_login import current_user
+
+    # Signed-in pages show private data (points, lessons, messages). Telling the browser not
+    # to keep a copy means Back after signing out can't show them again.
+    @app.after_request
+    def no_cache_when_signed_in(response):
+        if current_user.is_authenticated and request.endpoint != "static":
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     with app.app_context():
         db.create_all()
 
