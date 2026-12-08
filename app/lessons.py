@@ -441,7 +441,7 @@ def accept(lesson_id):
         accept_lesson(lesson_id, current_user.id)
     except ValueError as error:
         flash(str(error), "error")
-        return render_lessons(400)
+        return go_back("lessons.index")  # a redirect, so refreshing doesn't send the form again
     flash("Lesson accepted. One point is reserved until the lesson is confirmed.", "success")
     return go_back("lessons.index")
 
@@ -454,7 +454,7 @@ def confirm(lesson_id):
         lesson = confirm_lesson(lesson_id, current_user.id)
     except ValueError as error:
         flash(str(error), "error")
-        return render_lessons(400)
+        return go_back("lessons.index")  # a redirect, so refreshing doesn't send the form again
     if lesson.status == "completed":
         flash("Lesson completed. One point moved from the learner to the teacher.", "success")
     else:
@@ -470,7 +470,7 @@ def cancel(lesson_id):
         lesson = cancel_lesson(lesson_id, current_user.id)
     except ValueError as error:
         flash(str(error), "error")
-        return render_lessons(400)
+        return go_back("lessons.index")  # a redirect, so refreshing doesn't send the form again
     # Only an accepted lesson had a reserved point; a declined or withdrawn request had none.
     if lesson.accepted_at:
         flash("Lesson cancelled. The reserved point is available again.", "success")
