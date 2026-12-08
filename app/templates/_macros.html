@@ -105,8 +105,8 @@
   </form>
 {% endmacro %}
 
-{# The lesson time, always shown in UTC because that is how times are entered and stored #}
-{% macro lesson_when(lesson) %}<time datetime="{{ lesson.scheduled_at.isoformat() }}Z">{{ lesson.scheduled_at.strftime('%d %B %Y at %H:%M') }}</time> UTC{% endmacro %}
+{# The lesson time in the signed-in person's own timezone (stored in UTC) #}
+{% macro lesson_when(lesson) %}<time datetime="{{ lesson.scheduled_at.isoformat() }}Z">{{ lesson.scheduled_at | local('%d %B %Y at %H:%M') }}</time>{% endmacro %}
 
 {# Select the bio to expand or collapse its CSS-clamped preview. #}
 {% macro person_header(person) %}

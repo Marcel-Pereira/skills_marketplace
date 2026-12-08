@@ -22,6 +22,7 @@ rules and raise ValueError with a readable message when a rule is broken. The ro
 the bottom of the file only read the form, call these functions and show the result.
 """
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from uuid import UUID, uuid4
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -32,6 +33,7 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from app import db
 from app.models import Lesson, Listing, Skill, User
+from app.profile_forms import TIMEZONE_NAMES
 from app.security import require_form_token
 
 lessons = Blueprint("lessons", __name__, url_prefix="/lessons")
@@ -392,12 +394,17 @@ def new_request(other_id):
 
     values = request.form
     booking_key = values.get("booking_key") or str(uuid4())
+    my_zone = current_user.timezone if current_user.timezone in TIMEZONE_NAMES else "UTC"
+    their_zone = other.timezone if other.timezone in TIMEZONE_NAMES else None
     status = 200
     if request.method == "POST":
         try:
             role, _, raw_skill_id = values.get("option", "").partition(":")
             skill_id = int(raw_skill_id)
             scheduled_at = datetime.strptime(values.get("scheduled_at", ""), "%Y-%m-%dT%H:%M")
+            # The time is typed in my own timezone (UTC if I haven't set one); request_lesson
+            # turns a time with a timezone into UTC before saving it.
+            scheduled_at = scheduled_at.replace(tzinfo=ZoneInfo(my_zone))
             booking_key = str(UUID(values.get("booking_key", "")))
         except ValueError:
             flash("Choose a skill and a valid lesson time, then try again.", "error")
@@ -418,7 +425,8 @@ def new_request(other_id):
     return render_template(
         "request_lesson.html", other=other, learn_skills=learn_skills,
         teach_skills=teach_skills, values=values, booking_key=booking_key,
-        min_time=now_utc().strftime("%Y-%m-%dT%H:%M"),
+        min_time=datetime.now(ZoneInfo(my_zone)).strftime("%Y-%m-%dT%H:%M"),
+        my_zone=my_zone, their_zone=their_zone,
     ), status
 
 

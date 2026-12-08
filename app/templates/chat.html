@@ -28,7 +28,7 @@
     {% for message in conversation %}
       <p class="message {{ 'mine' if message.sender_id == current_user.id }}">
         {{ message.body }}
-        <time class="message-time" datetime="{{ message.created_at.isoformat() }}Z">{{ message.created_at.strftime('%d %b %H:%M') }} UTC</time>
+        <time class="message-time" datetime="{{ message.created_at.isoformat() }}Z">{{ message.created_at | local('%d %b %H:%M') }}</time>
       </p>
     {% else %}
       <p class="muted">Say hi to {{ name }} and tell them what you'd like to learn or share.</p>

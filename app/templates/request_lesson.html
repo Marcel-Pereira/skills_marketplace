@@ -36,10 +36,43 @@
             {% endif %}
           </select>
         </label>
-        <label for="lesson-time">Date and time in UTC
-          <input id="lesson-time" name="scheduled_at" type="datetime-local" value="{{ values.scheduled_at }}" min="{{ min_time }}" required aria-describedby="lesson-time-help">
+        <label for="lesson-time">Date and time, your time ({{ my_zone | replace('_', ' ') }})
+          <input id="lesson-time" name="scheduled_at" type="datetime-local" value="{{ values.scheduled_at }}" min="{{ min_time }}" required aria-describedby="lesson-time-help"
+                 data-my-zone="{{ my_zone }}" data-their-zone="{{ their_zone or '' }}" data-their-name="{{ other.username }}">
         </label>
-        <p class="muted" id="lesson-time-help">Enter the agreed time in Coordinated Universal Time (UTC).</p>
+        <p class="muted" id="lesson-time-help">
+          {% if my_zone == 'UTC' %}Your timezone isn't set, so this is in UTC. <a href="{{ url_for('main.profile') }}">Set it in your profile.</a>
+          {% elif not their_zone %}{{ other.username }} hasn't set a timezone, so agree on the time in the chat.
+          {% else %}Pick a time to see it for {{ other.username }} too.{% endif %}
+        </p>
+        <script>
+          // Show the picked time for the other person too, using the browser's built-in timezone
+          // support (no API). The server does the real conversion when the form is sent.
+          (function () {
+            const input = document.getElementById("lesson-time");
+            const theirZone = input.dataset.theirZone;
+            if (!theirZone) return;
+            // How many minutes a timezone is ahead of UTC at a given moment
+            function offsetMinutes(utcMillis, zone) {
+              const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", {timeZone: zone, hourCycle: "h23",
+                year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"})
+                .formatToParts(utcMillis).map(function (x) { return [x.type, x.value]; }));
+              return (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - utcMillis) / 60000;
+            }
+            function update() {
+              if (!input.value) return;
+              const [d, t] = input.value.split("T"); const [y, m, day] = d.split("-"); const [h, min] = t.split(":");
+              const wall = Date.UTC(y, m - 1, day, h, min);
+              let utc = wall - offsetMinutes(wall, input.dataset.myZone) * 60000;
+              utc = wall - offsetMinutes(utc, input.dataset.myZone) * 60000;  // second pass for daylight saving edges
+              const theirs = new Intl.DateTimeFormat("en-GB", {timeZone: theirZone, weekday: "short", day: "numeric",
+                month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short"}).format(utc);
+              document.getElementById("lesson-time-help").textContent = "That's " + theirs + " for " + input.dataset.theirName + ".";
+            }
+            input.addEventListener("input", update);
+            update();
+          })();
+        </script>
         <button type="submit">Send request</button>
       </form>
     {% endif %}

@@ -126,3 +126,12 @@ def validate_profile_account(form, user, security_questions):
         changes["security_answer"] = answer
 
     return values, changes, errors
+
+
+def local_time(value, fmt, user):
+    """Show a stored UTC time (saved without a timezone) in this person's own timezone,
+    with the zone's short name, e.g. "09 Dec 07:17 EST". Without a saved timezone it stays in UTC."""
+    zone = getattr(user, "timezone", None)
+    if zone in TIMEZONE_NAMES:
+        return value.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(zone)).strftime(fmt + " %Z")
+    return value.strftime(fmt) + " UTC"
