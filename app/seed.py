@@ -1,12 +1,17 @@
 """Fixed skill catalog and account-recovery questions.
 
 Run with `flask --app app seed`. Safe to run many times: it only adds what is missing.
+`flask --app app seed --demo` also creates the fake demo accounts (see DEMO_USERS).
 To add a skill or category, edit CATALOG below and run the command again.
 Skill names must be unique within a category (the same name may appear in two categories).
 Security questions are also loaded automatically when the app starts.
 """
+import datetime as dt
+
+from sqlalchemy import or_
+
 from app import db
-from app.models import Category, SecurityQuestion, Skill
+from app.models import Category, Listing, SecurityQuestion, Skill, User
 
 SECURITY_QUESTIONS = (
     "What was the name of your first pet?",
@@ -178,3 +183,117 @@ def seed_skills():
                 db.session.add(Skill(name=skill_name, category_id=category.id))
 
     db.session.commit()
+
+
+def seed_reference_data():
+    """Load what the app cannot work without: the skill catalog and the recovery questions.
+
+    Without them the skill pickers are empty and nobody can sign up. Idempotent.
+    """
+    seed_skills()
+    seed_security_questions()
+
+
+# --- Demo users --------------------------------------------------------------------
+# Fake accounts so a reviewer can try matching and filtering without creating users first.
+# They are only created on request (`seed --demo` or `python demo_run.py`), never by default.
+# Every demo user has at least MIN_SKILLS (3) skills to teach and to learn, like a real one.
+DEMO_PASSWORD = "demo-password"
+DEMO_SECURITY_ANSWER = "demo"  # answer to the first security question
+DEMO_LEVELS = {"teach": "intermediate", "learn": "beginner"}
+
+DEMO_USERS = (
+    {
+        "username": "ana", "email": "ana@example.com",
+        "bio": "Backend developer in Buenos Aires who wants to pick up music.",
+        "country_code": "AR", "timezone": "America/Argentina/Buenos_Aires",
+        "date_of_birth": dt.date(1998, 4, 12),
+        "teaches": ("Python", "Flask", "SQL"),
+        "learns": ("Guitar", "Photography", "Japanese"),
+    },
+    {
+        "username": "ben", "email": "ben@example.com",
+        "bio": "Musician learning to code.",
+        "country_code": "US", "timezone": "America/New_York",
+        "date_of_birth": dt.date(1995, 9, 3),
+        "teaches": ("Guitar", "Piano", "Music Theory"),
+        "learns": ("Python", "Spanish", "Chess"),
+    },
+    {
+        "username": "carla", "email": "carla@example.com",
+        "bio": "Home cook and amateur photographer from Madrid.",
+        "country_code": "ES", "timezone": "Europe/Madrid",
+        "date_of_birth": dt.date(1992, 1, 27),
+        "teaches": ("Spanish", "Cooking", "Photography"),
+        "learns": ("Flask", "Yoga", "English"),
+    },
+    {
+        "username": "dev", "email": "dev@example.com",
+        "bio": "Data analyst and chess player.",
+        "country_code": "IN", "timezone": "Asia/Kolkata",
+        "date_of_birth": dt.date(1996, 6, 18),
+        "teaches": ("Japanese", "Chess", "Yoga"),
+        "learns": ("SQL", "Guitar", "Cooking"),
+    },
+    {
+        "username": "emma", "email": "emma@example.com",
+        "bio": "Communication coach who wants to learn piano.",
+        "country_code": "DE", "timezone": "Europe/Berlin",
+        "date_of_birth": dt.date(1990, 11, 9),
+        "teaches": ("English", "Public Speaking", "Graphic Design"),
+        "learns": ("Spanish", "Piano", "Python"),
+    },
+    {
+        # Shares no skills with anyone, so the dashboard shows her no matches.
+        "username": "gina", "email": "gina@example.com",
+        "bio": "Crafts and stargazing.",
+        "country_code": "BR", "timezone": "America/Sao_Paulo",
+        "date_of_birth": dt.date(1994, 3, 30),
+        "teaches": ("Woodworking", "Knitting", "Origami"),
+        "learns": ("Astronomy", "Latin", "Surfing"),
+    },
+)
+
+
+def seed_demo_users():
+    """Create the demo accounts that do not exist yet and return how many were created.
+
+    An account is skipped when its username or email is already taken, and existing users
+    are never modified, so this is safe to run twice or on a database with real accounts.
+    Loads the reference data first: demo users need the catalog and a security question.
+    """
+    seed_reference_data()
+    question = SecurityQuestion.query.filter_by(question=SECURITY_QUESTIONS[0]).one()
+
+    wanted = {name for data in DEMO_USERS for name in data["teaches"] + data["learns"]}
+    skills = {skill.name: skill for skill in Skill.query.filter(Skill.name.in_(wanted))}
+    missing = wanted - skills.keys()
+    if missing:
+        raise ValueError(f"Demo users need skills that are not in the catalog: {sorted(missing)}")
+
+    created = 0
+    for data in DEMO_USERS:
+        taken = User.query.filter(
+            or_(User.email == data["email"], User.username == data["username"])
+        ).first()
+        if taken:
+            continue
+
+        user = User(
+            email=data["email"], username=data["username"], bio=data["bio"],
+            country_code=data["country_code"], timezone=data["timezone"],
+            date_of_birth=data["date_of_birth"], security_question=question,
+        )
+        # Same hashing as the signup route, so demo users sign in like anyone else.
+        user.set_password(DEMO_PASSWORD)
+        user.set_security_answer(DEMO_SECURITY_ANSWER)
+        for listing_type, key in (("teach", "teaches"), ("learn", "learns")):
+            for name in data[key]:
+                user.listings.append(
+                    Listing(skill=skills[name], type=listing_type, level=DEMO_LEVELS[listing_type])
+                )
+        db.session.add(user)
+        created += 1
+
+    db.session.commit()
+    return created

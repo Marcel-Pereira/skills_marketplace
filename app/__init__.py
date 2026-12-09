@@ -1,3 +1,4 @@
+import click
 from flask import Flask
 from flask_login import LoginManager
 from flask_sqlalchemy import SQLAlchemy
@@ -34,15 +35,17 @@ def create_app(test_config=None):
     app.cli.add_command(upgrade_db_command)
 
     from app import models
-    from app.seed import seed_security_questions, seed_skills
+    from app.seed import seed_demo_users, seed_reference_data
 
     # Run with 'flask --app app seed' to load the fixed skill catalog.
     @app.cli.command("seed")
-    def seed_command():
+    @click.option("--demo", is_flag=True, help="Also create the fake demo users.")
+    def seed_command(demo):
         """Load the fixed categories, skills, and security questions."""
-        seed_skills()
-        seed_security_questions()
+        seed_reference_data()
         print("Seeded categories, skills, and security questions.")
+        if demo:
+            print(f"Demo users created: {seed_demo_users()} (see README for the logins).")
 
     with app.app_context():
         db.create_all()

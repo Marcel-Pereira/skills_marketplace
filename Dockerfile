@@ -10,4 +10,6 @@ COPY . .
 
 EXPOSE 5001
 
-CMD ["python", "run.py"]
+# demo_run.py = run.py plus the fake demo users, so a reviewer can try the app right away.
+# Use run.py here for an instance without demo accounts.
+CMD ["python", "demo_run.py"]
