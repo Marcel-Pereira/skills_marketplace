@@ -103,3 +103,21 @@ def test_timezone_warning_stays_next_to_the_other_persons_time(app, authenticate
     page = authenticated_client.get(f"/lessons/request/{people['teacher']}").get_data(as_text=True)
     assert "Your timezone isn't set" in page
     assert 'id="lesson-time-theirs"' in page  # the script writes the other person's time here
+
+
+def test_lesson_only_chat_shows_in_messages_for_both(app, authenticated_client, people):
+    requested_lesson(app, authenticated_client, people)  # a request, but no messages yet
+    teacher = signed_in_client(app, "points-teacher")
+    assert "points-teacher" in authenticated_client.get("/messages").get_data(as_text=True)
+    inbox = teacher.get("/messages").get_data(as_text=True)
+    assert "test-user" in inbox and "Piano lesson: requested" in inbox
+    assert "No chats yet" not in inbox
+
+
+def test_skill_starting_with_a_vowel_reads_an(app, authenticated_client, people):
+    from app.models import Skill
+    with app.app_context():
+        db.session.get(Skill, people["skill"]).name = "Oboe"
+        db.session.commit()
+    requested_lesson(app, authenticated_client, people)
+    assert "asked for an Oboe lesson" in authenticated_client.get("/chat/points-teacher").get_data(as_text=True)
