@@ -494,19 +494,20 @@ def matches():
         person["name"].lower()
     ))
 
-    # Skill filter: one link per skill that appears in my two-way matches. Picking one
-    # keeps only the people where that skill is part of the exchange.
+    # By Skill filter, like the dashboard's: the dropdown lists the skills in my two-way
+    # matches. With none picked everyone shows; picking some keeps the people where at
+    # least one picked skill is part of the exchange.
     match_skills = sorted({skill for person in results
                            for skill in person["can_teach_me"] + person["wants_from_me"]})
-    picked_skill = request.args.get("skill")
-    if picked_skill in match_skills:
+    removed = request.args.get("remove_skill")
+    picked = [skill for skill in request.args.getlist("skill")
+              if skill in match_skills and skill != removed]
+    if picked:
         results = [person for person in results
-                   if picked_skill in person["can_teach_me"] + person["wants_from_me"]]
-    else:
-        picked_skill = None
+                   if set(picked) & set(person["can_teach_me"] + person["wants_from_me"])]
 
     return render_template("matches.html", matches=results, match_skills=match_skills,
-                           picked_skill=picked_skill)
+                           picked=picked)
 
 
 # --- Profile ---

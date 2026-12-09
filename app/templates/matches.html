@@ -23,14 +23,43 @@
 
   <h1>Find someone to learn from and teach</h1>
 
-  {# Both ways always uses my own profile skills, so the only filter is by skill #}
+  {# Both ways always uses my own profile skills, so the only filter is By Skill, the same
+     dropdown as the dashboard. Nothing picked shows everyone. Ticking a box submits the form. #}
   {% if match_skills %}
-    <div class="filter-row" role="navigation" aria-label="Filter matches by skill">
-      <a href="{{ url_for('main.matches') }}" class="{{ 'button' if not picked_skill else 'button secondary' }}">All skills</a>
-      {% for skill in match_skills %}
-        <a href="{{ url_for('main.matches', skill=skill) }}" class="{{ 'button' if picked_skill == skill else 'button secondary' }}">{{ skill }}</a>
-      {% endfor %}
+    <div class="filter-row">
+      <span class="muted">Filter:</span>
+      <form method="get" class="skill-filter" onchange="this.submit()">
+        <details class="filter">
+          <summary>By Skill{% if picked %} ({{ picked|length }}){% endif %}</summary>
+          <div class="dropdown">
+            {% for skill in match_skills %}
+              <label>
+                <input type="checkbox" name="skill" value="{{ skill }}" {% if skill in picked %}checked{% endif %}>
+                {{ skill }}
+              </label>
+            {% endfor %}
+          </div>
+        </details>
+
+        {% for skill in picked %}
+          <button type="submit" name="remove_skill" value="{{ skill }}" class="chip remove-chip"
+                  aria-label="Remove {{ skill }}">
+            {{ skill }} ×
+          </button>
+        {% endfor %}
+
+        {% if picked %}
+          <a href="{{ url_for('main.matches') }}">Clear all</a>
+        {% endif %}
+      </form>
     </div>
+    <script>
+      // Close the dropdown when clicking anywhere else, like on the dashboard
+      document.addEventListener("click", function (event) {
+        const form = document.querySelector(".skill-filter");
+        if (!form.contains(event.target)) form.querySelector(".filter").open = false;
+      });
+    </script>
   {% endif %}
 
   {% for match in matches %}

@@ -80,9 +80,11 @@ def test_both_ways_page_has_points_and_a_skill_filter(app, authenticated_client,
         db.session.commit()
     page = authenticated_client.get("/matches").get_data(as_text=True)
     assert "points available" in page
-    assert "points-teacher" in page and "All skills" in page
+    assert "points-teacher" in page and "By Skill" in page  # everyone shows until a skill is picked
     page = authenticated_client.get("/matches?skill=Piano").get_data(as_text=True)
-    assert "points-teacher" in page
+    assert "points-teacher" in page and "By Skill (1)" in page
+    page = authenticated_client.get("/matches?skill=Piano&remove_skill=Piano").get_data(as_text=True)
+    assert "By Skill (1)" not in page and "points-teacher" in page
 
 
 def test_timezone_menu_lists_each_place_once():
