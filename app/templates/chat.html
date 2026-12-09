@@ -40,7 +40,7 @@
         <p class="lesson-event">
           {% if kind == 'requested' %}
             {{ 'You' if lesson.requested_by_id == current_user.id else name }}
-            asked for a {{ lesson.skill.name }} lesson
+            asked for {{ 'an' if lesson.skill.name[:1] in 'AEIOU' else 'a' }} {{ lesson.skill.name }} lesson
             ({{ 'you teach' if i_teach else 'you learn' }}) on {{ lesson.scheduled_at | local('%a %d %b, %H:%M') }}.
             {% if lesson.status == 'cancelled' and not lesson.accepted_at %}Cancelled.{% endif %}
           {% elif kind == 'accepted' %}
