@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import signed_in_nav, person_header %}
+{% from "_macros.html" import signed_in_nav, person_header, points_balance %}
 
 {% block title %}Matches{% endblock %}
 {% block page_styles %}
@@ -18,9 +18,55 @@
       <a href="{{ url_for('main.dashboard', mode='sharer') }}">Sharer</a>
       <a href="{{ url_for('main.matches') }}" class="active">Both ways</a>
     </div>
+    {{ points_balance(current_user) }}
   </div>
 
   <h1>Find someone to learn from and teach</h1>
+
+  {# Both ways always uses my own profile skills, so the only filter is By Skill, the same
+     dropdown as the dashboard. Nothing picked shows everyone. Ticking a box submits the form. #}
+  {% if match_skills %}
+    <div class="filter-row">
+      <span class="muted">Filter:</span>
+      <form method="get" class="skill-filter" onchange="this.submit()">
+        {# Keep the dropdown open after ticking a box, like the dashboard #}
+        <input type="hidden" name="open" value="{{ '1' if filter_open else '0' }}">
+        <details class="filter" {% if filter_open %}open{% endif %}>
+          <summary>By Skill{% if picked %} ({{ picked|length }}){% endif %}</summary>
+          <div class="dropdown no-search">
+            {% for skill in match_skills %}
+              <label>
+                <input type="checkbox" name="skill" value="{{ skill }}" {% if skill in picked %}checked{% endif %}>
+                {{ skill }}
+              </label>
+            {% endfor %}
+          </div>
+        </details>
+
+        {% for skill in picked %}
+          <button type="submit" name="remove_skill" value="{{ skill }}" class="chip remove-chip"
+                  aria-label="Remove {{ skill }}">
+            {{ skill }} ×
+          </button>
+        {% endfor %}
+
+        {% if picked %}
+          <a href="{{ url_for('main.matches') }}">Clear all</a>
+        {% endif %}
+      </form>
+    </div>
+    <script>
+      // Close the dropdown when clicking anywhere else, like on the dashboard
+      const form = document.querySelector(".skill-filter");
+      const filter = form.querySelector(".filter");
+      function rememberFilterState() { form.elements.namedItem("open").value = filter.open ? "1" : "0"; }
+      filter.addEventListener("toggle", rememberFilterState);
+      form.addEventListener("change", rememberFilterState, true);  // before onchange submits
+      document.addEventListener("click", function (event) {
+        if (!form.contains(event.target)) filter.open = false;
+      });
+    </script>
+  {% endif %}
 
   {% for match in matches %}
     <div class="card">

@@ -47,4 +47,24 @@ def create_app(test_config=None):
     with app.app_context():
         db.create_all()
 
+    from flask import render_template, request
+    from flask_login import current_user
+
+    # Signed-in pages show private data (points, lessons, messages). Telling the browser not
+    # to keep a copy means Back after signing out can't show them again.
+    @app.after_request
+    def no_cache_when_signed_in(response):
+        # The request form is left out on purpose: Back must bring the same form (same
+        # booking key) back, so resending it says the lesson was cancelled (no second lesson).
+        if current_user.is_authenticated and request.endpoint not in ("static", "lessons.new_request"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    # A plain page in the site's style instead of Flask's bare "Not Found", also used when
+    # someone opens an address that only accepts forms (like /lessons/5/accept).
+    @app.errorhandler(404)
+    @app.errorhandler(405)
+    def not_found(error):
+        return render_template("not_found.html"), error.code
+
     return app

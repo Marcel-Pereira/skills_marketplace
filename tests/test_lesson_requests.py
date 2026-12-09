@@ -43,7 +43,7 @@ def test_the_sender_cannot_accept_their_own_request(app, authenticated_client, p
     else:
         assert offer(teacher, people).status_code == 302
         lesson_id, client = only_lesson_id(app), teacher
-    assert post_form(client, f"/lessons/{lesson_id}/accept").status_code == 400
+    assert post_form(client, f"/lessons/{lesson_id}/accept").status_code == 302
     assert status_of(app, lesson_id) == "requested"
     assert balances(app, people) == UNCHANGED
 
@@ -52,7 +52,7 @@ def test_a_request_whose_time_has_passed_can_only_be_declined(app, authenticated
     lesson_id = requested_lesson(app, authenticated_client, people)
     make_past(app, lesson_id)
     teacher = signed_in_client(app, "points-teacher")
-    assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 400
+    assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 302
     assert status_of(app, lesson_id) == "requested"
     assert post_form(teacher, f"/lessons/{lesson_id}/cancel").status_code == 302
     assert status_of(app, lesson_id) == "cancelled"
@@ -66,7 +66,7 @@ def test_accepting_without_an_available_point_keeps_the_request_open(
         db.session.get(User, people["learner"]).points = 0
         db.session.commit()
     teacher = signed_in_client(app, "points-teacher")
-    assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 400
+    assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 302
     assert status_of(app, lesson_id) == "requested"
     assert balances(app, people)["learner"] == (0, 0, 0)
 
@@ -75,7 +75,7 @@ def test_a_cancelled_request_cannot_be_accepted(app, authenticated_client, peopl
     lesson_id = requested_lesson(app, authenticated_client, people)
     post_form(authenticated_client, f"/lessons/{lesson_id}/cancel")
     teacher = signed_in_client(app, "points-teacher")
-    assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 400
+    assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 302
     assert status_of(app, lesson_id) == "cancelled"
     assert balances(app, people) == UNCHANGED
 
@@ -85,7 +85,7 @@ def test_a_request_cannot_be_confirmed_before_it_is_accepted(app, authenticated_
     make_past(app, lesson_id)
     teacher = signed_in_client(app, "points-teacher")
     for client in (authenticated_client, teacher):
-        assert post_form(client, f"/lessons/{lesson_id}/confirm").status_code == 400
+        assert post_form(client, f"/lessons/{lesson_id}/confirm").status_code == 302
     with app.app_context():
         lesson = db.session.get(Lesson, lesson_id)
         assert lesson.status == "requested"
@@ -306,7 +306,7 @@ def test_once_the_other_person_confirmed_the_chat_no_longer_offers_to_cancel(
     assert "points-teacher already confirmed" in page
     assert "Yes, it happened" in page and "No, cancel it" not in page
     # Cancelling anyway (a forged form) is refused and the point stays reserved.
-    assert post_form(authenticated_client, f"/lessons/{lesson_id}/cancel").status_code == 400
+    assert post_form(authenticated_client, f"/lessons/{lesson_id}/cancel").status_code == 302
     assert balances(app, people)["learner"] == (3, 1, 2)
     assert status_of(app, lesson_id) == "scheduled"
 

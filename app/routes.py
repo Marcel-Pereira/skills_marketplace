@@ -338,7 +338,11 @@ def dashboard():
     # Secondary filter: By Skill narrows the primary one. In My Profile, only my own
     # skills can be picked. Clicking a chip's x removes only that skill.
     picked = clean_selection(request.args.getlist("skill"))
+    # True when every picked skill was outside My Profile (e.g. typed into the URL):
+    # then nobody matches, instead of falling back to all my skills.
+    none_of_mine = False
     if filter_mode == "profile":
+        none_of_mine = bool(picked) and not any(skill in my_skills for skill in picked)
         picked = [skill for skill in picked if skill in my_skills]
     removed = request.args.get("remove_skill")
     if removed in picked:
@@ -350,6 +354,8 @@ def dashboard():
 
     if picked:
         wanted = picked            # people with at least one of the picked skills
+    elif none_of_mine:
+        wanted = []                # the picked skills aren't in my profile, so nobody matches
     elif filter_mode == "profile":
         wanted = my_skills         # people matching my saved skills
     else:
@@ -488,7 +494,20 @@ def matches():
         person["name"].lower()
     ))
 
-    return render_template("matches.html", matches=results)
+    # By Skill filter, like the dashboard's: the dropdown lists the skills in my two-way
+    # matches. With none picked everyone shows; picking some keeps the people where at
+    # least one picked skill is part of the exchange.
+    match_skills = sorted({skill for person in results
+                           for skill in person["can_teach_me"] + person["wants_from_me"]})
+    removed = request.args.get("remove_skill")
+    picked = [skill for skill in request.args.getlist("skill")
+              if skill in match_skills and skill != removed]
+    if picked:
+        results = [person for person in results
+                   if set(picked) & set(person["can_teach_me"] + person["wants_from_me"])]
+
+    return render_template("matches.html", matches=results, match_skills=match_skills,
+                           picked=picked, filter_open=request.args.get("open") == "1")
 
 
 # --- Profile ---
