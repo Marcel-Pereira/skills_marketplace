@@ -148,9 +148,21 @@ def signup():
             return signup_page(409)
 
         login_user(user)
+        save_browser_timezone(user)
         return redirect(url_for("main.onboarding_learn"))
 
     return signup_page()
+
+
+def save_browser_timezone(user):
+    """Sign-up and login send the browser's timezone in a hidden field. If the person has
+    none saved yet, keep it, so their lesson times show in local time from the start.
+    A timezone they chose themselves is never replaced; they can change it in Profile."""
+    detected = request.form.get("browser_timezone", "")
+    if not user.timezone and detected in TIMEZONE_NAMES:
+        user.timezone = detected
+        db.session.commit()
+
 
 @main.route("/login", methods=["GET", "POST"])
 def login():
@@ -172,6 +184,7 @@ def login():
             ), 401
 
         login_user(user)
+        save_browser_timezone(user)
         return redirect(url_for("main.dashboard"))
 
     return render_template("login.html")

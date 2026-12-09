@@ -135,3 +135,23 @@ def test_offset_only_zones_read_as_gmt():
     assert local_time(when, "%H:%M", Person()) == "17:30 IST"
     Person.timezone = "Asia/Kathmandu"   # only "+0545" as a name
     assert local_time(when, "%H:%M", Person()) == "17:45 GMT+5:45"
+
+
+def test_signup_and_login_save_the_browser_timezone_once(app, client):
+    from app.models import User
+    with app.app_context():
+        user = User(username="tz-user", email="tz@example.com")
+        user.set_password("testpass123")
+        db.session.add(user)
+        db.session.commit()
+    form = {"username": "tz-user", "password": "testpass123", "browser_timezone": "Asia/Tokyo"}
+    client.get("/login")
+    post_form(client, "/login", form)
+    with app.app_context():
+        assert User.query.filter_by(username="tz-user").one().timezone == "Asia/Tokyo"
+    # A saved timezone is never replaced, and unknown names are ignored.
+    post_form(client, "/logout")
+    post_form(client, "/login", dict(form, browser_timezone="Europe/Paris"))
+    with app.app_context():
+        assert User.query.filter_by(username="tz-user").one().timezone == "Asia/Tokyo"
+
