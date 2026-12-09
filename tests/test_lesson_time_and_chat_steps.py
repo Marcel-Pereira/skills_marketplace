@@ -36,7 +36,7 @@ def test_each_person_sees_the_lesson_in_their_own_time(app, authenticated_client
         lesson.scheduled_at = lesson.scheduled_at.replace(hour=13, minute=0)
         db.session.commit()
     teacher = signed_in_client(app, "points-teacher")
-    assert "at 10:00 -03" in authenticated_client.get("/lessons").get_data(as_text=True)
+    assert "at 10:00 GMT-3" in authenticated_client.get("/lessons").get_data(as_text=True)
     assert "at 14:00 CET" in teacher.get("/lessons").get_data(as_text=True)
 
 
@@ -121,3 +121,17 @@ def test_skill_starting_with_a_vowel_reads_an(app, authenticated_client, people)
         db.session.commit()
     requested_lesson(app, authenticated_client, people)
     assert "asked for an Oboe lesson" in authenticated_client.get("/chat/points-teacher").get_data(as_text=True)
+
+
+def test_offset_only_zones_read_as_gmt():
+    import datetime as dt
+    from app.profile_forms import local_time
+
+    class Person:
+        timezone = "America/Argentina/Buenos_Aires"
+    when = dt.datetime(2026, 12, 9, 12, 0)
+    assert local_time(when, "%H:%M", Person()) == "09:00 GMT-3"
+    Person.timezone = "Asia/Kolkata"
+    assert local_time(when, "%H:%M", Person()) == "17:30 IST"
+    Person.timezone = "Asia/Kathmandu"   # only "+0545" as a name
+    assert local_time(when, "%H:%M", Person()) == "17:45 GMT+5:45"
