@@ -22,9 +22,13 @@
     </form>
     <p class="auth-switch"><a href="{{ url_for('recovery.forgot_password') }}">Forgot password?</a></p>
     <p class="auth-switch">New here? <a href="{{ url_for('main.signup') }}">Sign up</a></p>
-    {% if demo_loaded() %}
-      <p class="muted demo-note">Demo data is loaded: every person you see in the app is a demo account.
-        Sign in as any of them with their username (for example demo, mateo or carmen) and the password <strong>demo1234</strong>.</p>
-    {% endif %}
   </div>
+
+  {# Outside the login box, as a separate note for testers #}
+  {% if demo_loaded() %}
+    <div class="demo-note">
+      <strong>Trying the demo?</strong>
+      <p>Every person in the app is a demo account. Sign in with their username, for example <code>mateo</code>, and the password <code>demo1234</code>.</p>
+    </div>
+  {% endif %}
 {% endblock %}

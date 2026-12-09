@@ -4,4 +4,5 @@
 .box > .muted { margin: 0 0 28px; }
 .box .stack { max-width: none; text-align: left; }
 .auth-switch { text-align: center; margin: 16px 0 0; }
-.demo-note { text-align: center; margin: 16px 0 0; font-size: 0.9em; }
+.demo-note { max-width: 360px; margin: 20px auto 48px; padding: 16px 32px; border-radius: 12px; background: #f6f6f6; text-align: center; font-size: 0.9em; color: #444; }
+.demo-note p { margin: 6px 0 0; line-height: 1.5; }
