@@ -47,7 +47,9 @@ something to show.
 If you sign up yourself, these skills have the most people to match with:
 to learn, Spanish, Excel, Python, Guitar, Statistics, Cooking, French; to share, Python,
 Spanish, Guitar, English, Photography, Cooking. To try both sides of a lesson (ask and
-accept), sign up a second account in a private window or log in as a demo account.
+accept), log in as the other person: every username you see in the app is a demo account
+with the password `demo1234` (the login page says so too). Or sign up a second account in a
+private window.
 
 Lesson times are set when the demo data is loaded. To reset everything, stop the app,
 delete `instance/skills.db` and run `seed-demo` again.

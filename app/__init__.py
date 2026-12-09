@@ -56,6 +56,12 @@ def create_app(test_config=None):
         else:
             print("Demo accounts are already there.")
 
+    # The login page tells testers the demo password, but only when the demo data is loaded
+    def demo_loaded():
+        from app.models import User
+        return User.query.filter_by(username="demo").first() is not None
+    app.add_template_global(demo_loaded)
+
     with app.app_context():
         db.create_all()
 

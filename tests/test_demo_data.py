@@ -59,3 +59,10 @@ def test_lesson_times_are_whole_minutes(app, demo):
     # The request form only takes whole minutes, so demo times shouldn't have seconds.
     with app.app_context():
         assert all(lesson.scheduled_at.second == 0 for lesson in Lesson.query.all())
+
+
+def test_login_page_tells_the_demo_password_only_with_demo_data(app, client, catalog):
+    assert "demo1234" not in client.get("/login").get_data(as_text=True)
+    with app.app_context():
+        seed_demo()
+    assert "demo1234" in client.get("/login").get_data(as_text=True)

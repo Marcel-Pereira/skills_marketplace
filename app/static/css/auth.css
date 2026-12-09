@@ -4,3 +4,4 @@
 .box > .muted { margin: 0 0 28px; }
 .box .stack { max-width: none; text-align: left; }
 .auth-switch { text-align: center; margin: 16px 0 0; }
+.demo-note { text-align: center; margin: 16px 0 0; font-size: 0.9em; }
