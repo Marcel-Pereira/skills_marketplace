@@ -17,7 +17,17 @@
       <h3>{{ conversation.other_user.username }}</h3>
       <p class="muted">{{ 'You' if last.sender_id == current_user.id else conversation.other_user.username }}: {{ last.body | truncate(80) }}</p>
     </a>
-  {% else %}
-    <p class="muted">No chats yet. Press Connect on someone in the <a href="{{ url_for('main.dashboard') }}">dashboard</a> to start one.</p>
   {% endfor %}
+
+  {# People I only have lessons with so far: the newest lesson is the preview #}
+  {% for other, lesson in lesson_chats %}
+    <a class="card conversation" href="{{ url_for('main.chat', name=other.username) }}">
+      <h3>{{ other.username }}</h3>
+      <p class="muted">{{ lesson.skill.name }} lesson: {{ lesson.status }}</p>
+    </a>
+  {% endfor %}
+
+  {% if not conversations and not lesson_chats %}
+    <p class="muted">No chats yet. Press Connect on someone in the <a href="{{ url_for('main.dashboard') }}">dashboard</a> to start one.</p>
+  {% endif %}
 {% endblock %}

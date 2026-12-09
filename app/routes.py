@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app import db
-from app.lessons import lesson_events, lesson_prompts
+from app.lessons import lesson_events, lesson_only_chats, lesson_prompts
 from app.messaging import get_conversation, list_conversations, send_message
 from app.models import (
     MAX_MESSAGE_LENGTH, Category, Listing, SecurityQuestion, Skill, User, normalize_string,
@@ -597,8 +597,12 @@ def profile():
 @main.route("/messages")
 @login_required
 def messages():
-    """Everyone I have exchanged messages with, newest conversation first."""
-    return render_template("messages.html", conversations=list_conversations(current_user.id))
+    """Everyone I have exchanged messages with, newest conversation first, then people
+    I only have lessons with (no messages yet)."""
+    conversations = list_conversations(current_user.id)
+    listed = {conversation.other_user.id for conversation in conversations}
+    return render_template("messages.html", conversations=conversations,
+                           lesson_chats=lesson_only_chats(current_user.id, listed))
 
 
 @main.route("/chat/<name>", methods=["GET", "POST"])

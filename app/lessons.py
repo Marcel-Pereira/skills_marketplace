@@ -354,6 +354,21 @@ def lesson_events(user_id, other_id):
     return events
 
 
+def lesson_only_chats(user_id, skip_ids):
+    """People I have lessons with but no messages yet (``skip_ids`` are already in my inbox).
+
+    Returns ``(other_user, newest_lesson)`` pairs, newest lesson first, so a lesson request
+    shows up in Messages even before anyone writes.
+    """
+    mine = Lesson.query.filter(or_(Lesson.teacher_id == user_id, Lesson.learner_id == user_id))
+    chats = {}
+    for lesson in mine.options(selectinload(Lesson.skill)).order_by(Lesson.created_at.desc()):
+        other = lesson.learner if lesson.teacher_id == user_id else lesson.teacher
+        if other.id not in skip_ids and other.id not in chats:
+            chats[other.id] = (other, lesson)
+    return list(chats.values())
+
+
 # --- Pages ---
 
 def render_lessons(status=200):
