@@ -159,7 +159,8 @@ class Lesson(db.Model):
 
     Either person can propose a time (``requested_by_id`` says who). The status then moves:
 
-    - ``requested``: proposed, waiting for the other person. No points are involved yet.
+    - ``requested``: proposed, waiting for the other person. When the learner asked, one
+      of their points is already reserved; a teacher's offer reserves nothing yet.
     - ``scheduled``: the other person accepted. One of the learner's points is reserved.
     - ``completed``: after the lesson time both people confirmed it happened, and the
       reserved point moved from the learner to the teacher.
@@ -224,6 +225,11 @@ class Lesson(db.Model):
     def responder_id(self):
         """The person who has to answer the request: whoever did not send it."""
         return self.learner_id if self.requested_by_id == self.teacher_id else self.teacher_id
+
+    @property
+    def learner_asked(self):
+        """True when the learner sent the request, so it reserved their point when sent."""
+        return self.requested_by_id == self.learner_id
 
     @property
     def is_past(self):

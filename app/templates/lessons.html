@@ -14,7 +14,7 @@
       <div><dt>Reserved for lessons</dt><dd>{{ current_user.reserved_points }} point{{ 's' if current_user.reserved_points != 1 }}</dd></div>
       <div><dt>Available to use</dt><dd>{{ current_user.available_points }} point{{ 's' if current_user.available_points != 1 }}</dd></div>
     </dl>
-    <p>Either person can request a lesson from the chat. When the other person accepts, one point of the learner is reserved. After the scheduled time, both people confirm the lesson happened. The learner then spends one point and the teacher earns one.</p>
+    <p>Either person can request a lesson from the chat. Asking to learn reserves one of your points right away. When someone offers to teach you, the point is reserved when you accept. After the scheduled time, both people confirm the lesson happened. The learner then spends one point and the teacher earns one.</p>
     <p class="muted">If one person has confirmed, the lesson stays pending and the point stays reserved until the other person confirms.</p>
 
     <div class="filter-row" role="navigation" aria-label="Filter lessons by status">
@@ -77,8 +77,8 @@
           <p>{{ 'You earned one point.' if teaching else 'You spent one point.' }}</p>
 
         {% else %}
-          {# A request that was declined or withdrawn never reserved a point; an accepted lesson did #}
-          <p>{% if lesson.accepted_at %}The reserved point was released.{% else %}This request was declined or withdrawn. No points were involved.{% endif %}</p>
+          {# An accepted lesson or a learner's own request reserved a point; a teacher's unanswered offer did not #}
+          <p>{% if lesson.accepted_at or lesson.learner_asked %}The reserved point was released.{% else %}This request was declined or withdrawn. No points were involved.{% endif %}</p>
         {% endif %}
       </article>
     {% else %}

@@ -10,7 +10,7 @@
   <div class="lessons-page">
     <p><a href="{{ url_for('main.chat', name=other.username) }}">Back to chat</a></p>
     <h1>Request a lesson with {{ other.username }}</h1>
-    <p>Agree on a time with {{ other.username }} in the chat first, then send the request. Nothing is reserved yet: if {{ other.username }} accepts, one point of the learner is reserved until the lesson is confirmed.</p>
+    <p>Agree on a time with {{ other.username }} in the chat first, then send the request. If you're the learner, one of your points is reserved when you send it. If you teach, {{ other.username }}'s point is reserved when they accept. You get it back if the lesson is declined, withdrawn or cancelled.</p>
 
     {% if learn_skills or teach_skills %}
       <form method="post" class="stack lesson-booking">
