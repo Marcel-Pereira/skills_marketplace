@@ -29,9 +29,11 @@
     <div class="filter-row">
       <span class="muted">Filter:</span>
       <form method="get" class="skill-filter" onchange="this.submit()">
-        <details class="filter">
+        {# Keep the dropdown open after ticking a box, like the dashboard #}
+        <input type="hidden" name="open" value="{{ '1' if filter_open else '0' }}">
+        <details class="filter" {% if filter_open %}open{% endif %}>
           <summary>By Skill{% if picked %} ({{ picked|length }}){% endif %}</summary>
-          <div class="dropdown">
+          <div class="dropdown no-search">
             {% for skill in match_skills %}
               <label>
                 <input type="checkbox" name="skill" value="{{ skill }}" {% if skill in picked %}checked{% endif %}>
@@ -55,9 +57,13 @@
     </div>
     <script>
       // Close the dropdown when clicking anywhere else, like on the dashboard
+      const form = document.querySelector(".skill-filter");
+      const filter = form.querySelector(".filter");
+      function rememberFilterState() { form.elements.namedItem("open").value = filter.open ? "1" : "0"; }
+      filter.addEventListener("toggle", rememberFilterState);
+      form.addEventListener("change", rememberFilterState, true);  // before onchange submits
       document.addEventListener("click", function (event) {
-        const form = document.querySelector(".skill-filter");
-        if (!form.contains(event.target)) form.querySelector(".filter").open = false;
+        if (!form.contains(event.target)) filter.open = false;
       });
     </script>
   {% endif %}

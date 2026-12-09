@@ -85,6 +85,8 @@ def test_both_ways_page_has_points_and_a_skill_filter(app, authenticated_client,
     assert "points-teacher" in page and "By Skill (1)" in page
     page = authenticated_client.get("/matches?skill=Piano&remove_skill=Piano").get_data(as_text=True)
     assert "By Skill (1)" not in page and "points-teacher" in page
+    page = authenticated_client.get("/matches?skill=Piano&open=1").get_data(as_text=True)
+    assert '<details class="filter" open>' in page  # stays open to pick another skill
 
 
 def test_timezone_menu_lists_each_place_once():

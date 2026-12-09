@@ -507,7 +507,7 @@ def matches():
                    if set(picked) & set(person["can_teach_me"] + person["wants_from_me"])]
 
     return render_template("matches.html", matches=results, match_skills=match_skills,
-                           picked=picked)
+                           picked=picked, filter_open=request.args.get("open") == "1")
 
 
 # --- Profile ---
