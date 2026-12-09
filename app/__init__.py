@@ -54,7 +54,9 @@ def create_app(test_config=None):
     # to keep a copy means Back after signing out can't show them again.
     @app.after_request
     def no_cache_when_signed_in(response):
-        if current_user.is_authenticated and request.endpoint != "static":
+        # The request form is left out on purpose: Back must bring the same form (same
+        # booking key) back, so resending it says the lesson was cancelled (no second lesson).
+        if current_user.is_authenticated and request.endpoint not in ("static", "lessons.new_request"):
             response.headers["Cache-Control"] = "no-store"
         return response
 

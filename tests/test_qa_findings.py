@@ -95,3 +95,11 @@ def test_timezone_menu_lists_each_place_once():
     assert "America/Buenos_Aires" not in TIMEZONE_OPTIONS  # old alias, not offered
     assert "America/Buenos_Aires" in TIMEZONE_NAMES        # but still accepted if saved
     assert "UTC" in TIMEZONE_OPTIONS
+
+
+def test_request_form_can_come_back_with_back_button(authenticated_client, people):
+    # Back must show the same form (same booking key), so resending it after a withdraw
+    # gets the "lesson was cancelled" message instead of making a second lesson.
+    response = authenticated_client.get(f"/lessons/request/{people['teacher']}")
+    assert response.status_code == 200
+    assert "no-store" not in response.headers.get("Cache-Control", "")
