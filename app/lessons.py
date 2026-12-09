@@ -22,6 +22,7 @@ rules and raise ValueError with a readable message when a rule is broken. The ro
 the bottom of the file only read the form, call these functions and show the result.
 """
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from uuid import UUID, uuid4
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -32,6 +33,7 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from app import db
 from app.models import Lesson, Listing, Skill, User
+from app.profile_forms import TIMEZONE_NAMES
 from app.security import require_form_token
 
 lessons = Blueprint("lessons", __name__, url_prefix="/lessons")
@@ -327,6 +329,46 @@ def lesson_prompts(user_id, other_id):
     return requests, confirmations
 
 
+def lesson_events(user_id, other_id):
+    """Every lesson step between these two people, for the chat: who asked, who accepted,
+    who confirmed first, and when it was completed. Returns a list of ``(time, step, lesson)``
+    with step one of "requested", "accepted", "confirmed" or "completed". Cancelled lessons keep their "requested" line,
+    which then says it was cancelled (there is no cancel time saved).
+    """
+    between_them = or_(
+        and_(Lesson.teacher_id == user_id, Lesson.learner_id == other_id),
+        and_(Lesson.teacher_id == other_id, Lesson.learner_id == user_id),
+    )
+    events = []
+    for lesson in Lesson.query.filter(between_them).options(selectinload(Lesson.skill)).all():
+        for step, time in (("requested", lesson.created_at), ("accepted", lesson.accepted_at),
+                           ("completed", lesson.completed_at)):
+            if time is not None:
+                events.append((time.replace(tzinfo=None), step, lesson))
+        # While only one person has confirmed, show that confirmation (once both have,
+        # the "completed" line says it all).
+        if lesson.status == "scheduled":
+            first = lesson.teacher_confirmed_at or lesson.learner_confirmed_at
+            if first is not None:
+                events.append((first.replace(tzinfo=None), "confirmed", lesson))
+    return events
+
+
+def lesson_only_chats(user_id, skip_ids):
+    """People I have lessons with but no messages yet (``skip_ids`` are already in my inbox).
+
+    Returns ``(other_user, newest_lesson)`` pairs, newest lesson first, so a lesson request
+    shows up in Messages even before anyone writes.
+    """
+    mine = Lesson.query.filter(or_(Lesson.teacher_id == user_id, Lesson.learner_id == user_id))
+    chats = {}
+    for lesson in mine.options(selectinload(Lesson.skill)).order_by(Lesson.created_at.desc()):
+        other = lesson.learner if lesson.teacher_id == user_id else lesson.teacher
+        if other.id not in skip_ids and other.id not in chats:
+            chats[other.id] = (other, lesson)
+    return list(chats.values())
+
+
 # --- Pages ---
 
 def render_lessons(status=200):
@@ -392,12 +434,17 @@ def new_request(other_id):
 
     values = request.form
     booking_key = values.get("booking_key") or str(uuid4())
+    my_zone = current_user.timezone if current_user.timezone in TIMEZONE_NAMES else "UTC"
+    their_zone = other.timezone if other.timezone in TIMEZONE_NAMES else None
     status = 200
     if request.method == "POST":
         try:
             role, _, raw_skill_id = values.get("option", "").partition(":")
             skill_id = int(raw_skill_id)
             scheduled_at = datetime.strptime(values.get("scheduled_at", ""), "%Y-%m-%dT%H:%M")
+            # The time is typed in my own timezone (UTC if I haven't set one); request_lesson
+            # turns a time with a timezone into UTC before saving it.
+            scheduled_at = scheduled_at.replace(tzinfo=ZoneInfo(my_zone))
             booking_key = str(UUID(values.get("booking_key", "")))
         except ValueError:
             flash("Choose a skill and a valid lesson time, then try again.", "error")
@@ -429,7 +476,8 @@ def new_request(other_id):
     return render_template(
         "request_lesson.html", other=other, learn_skills=learn_skills,
         teach_skills=teach_skills, values=values, booking_key=booking_key,
-        min_time=now_utc().strftime("%Y-%m-%dT%H:%M"),
+        min_time=datetime.now(ZoneInfo(my_zone)).strftime("%Y-%m-%dT%H:%M"),
+        my_zone=my_zone, their_zone=their_zone,
     ), status
 
 

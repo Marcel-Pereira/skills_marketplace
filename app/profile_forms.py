@@ -126,3 +126,23 @@ def validate_profile_account(form, user, security_questions):
         changes["security_answer"] = answer
 
     return values, changes, errors
+
+
+def local_time(value, fmt, user):
+    """Show a stored UTC time (saved without a timezone) in this person's own timezone,
+    with the zone's short name, e.g. "09 Dec 07:17 EST". Without a saved timezone it stays in UTC."""
+    zone = getattr(user, "timezone", None)
+    if zone in TIMEZONE_NAMES:
+        when = value.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(zone))
+        return when.strftime(fmt) + " " + zone_label(when)
+    return value.strftime(fmt) + " UTC"
+
+
+def zone_label(when):
+    """The zone's short name, e.g. "EST". Some zones only have an offset like "-03" or
+    "+0530"; those read as "GMT-3" and "GMT+5:30" instead."""
+    name = when.strftime("%Z")
+    if name[:1] not in "+-":
+        return name
+    hours, minutes = int(name[1:3]), name[3:5]
+    return f"GMT{name[0]}{hours}" + (f":{minutes}" if minutes and minutes != "00" else "")

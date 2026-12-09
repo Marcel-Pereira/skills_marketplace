@@ -12,16 +12,50 @@
   <div id="live-prompts">{% include "_lesson_prompts.html" %}</div>
 
   <p><a href="{{ url_for('main.messages') }}">← All messages</a></p>
-  <h1>{{ name }}</h1>
-  <p><a class="button secondary" href="{{ url_for('lessons.new_request', other_id=other_user.id) }}">Request a lesson</a></p>
+  {# Who I'm talking to: name, country and local time, and Request a lesson right next to them.
+     Their bio sits under it, and a line separates all this from the messages. #}
+  <div class="chat-header">
+    <div class="person-title">
+      <h1>{{ name }}</h1>
+      {% if about %}<span class="person-meta">{{ about }}</span>{% endif %}
+      <a class="button secondary" href="{{ url_for('lessons.new_request', other_id=other_user.id) }}">Request a lesson</a>
+    </div>
+    {% if bio %}<p class="person-bio">{{ bio }}</p>{% endif %}
+  </div>
 
   {# My messages sit on the right in dark, theirs on the left in grey #}
   <div class="chat" id="live-chat">
-    {% for message in conversation %}
-      <p class="message {{ 'mine' if message.sender_id == current_user.id }}">
-        {{ message.body }}
-        <time class="message-time" datetime="{{ message.created_at.isoformat() }}Z">{{ message.created_at.strftime('%d %b %H:%M') }} UTC</time>
-      </p>
+    {% for time, kind, item in timeline %}
+      {% if kind == 'message' %}
+        <p class="message {{ 'mine' if item.sender_id == current_user.id }}">
+          {{ item.body }}
+          <time class="message-time" datetime="{{ time.isoformat() }}Z">{{ time | local('%d %b %H:%M') }}</time>
+        </p>
+      {% else %}
+        {# A lesson step, shown in the middle for both people, with a link to the lesson #}
+        {% set lesson = item %}
+        {% set i_teach = lesson.teacher_id == current_user.id %}
+        {# For a "confirmed" step: whether I am the one who confirmed #}
+        {% set item_by_me = (lesson.teacher_confirmed_at if i_teach else lesson.learner_confirmed_at) is not none %}
+        <p class="lesson-event">
+          {% if kind == 'requested' %}
+            {{ 'You' if lesson.requested_by_id == current_user.id else name }}
+            asked for {{ 'an' if lesson.skill.name[:1] in 'AEIOU' else 'a' }} {{ lesson.skill.name }} lesson
+            ({{ 'you teach' if i_teach else 'you learn' }}) on {{ lesson.scheduled_at | local('%a %d %b, %H:%M') }}.
+            {% if lesson.status == 'cancelled' and not lesson.accepted_at %}Cancelled.{% endif %}
+          {% elif kind == 'accepted' %}
+            {{ name if lesson.requested_by_id == current_user.id else 'You' }}
+            accepted the {{ lesson.skill.name }} lesson on {{ lesson.scheduled_at | local('%a %d %b, %H:%M') }}.
+            {% if lesson.status == 'cancelled' %}Cancelled.{% endif %}
+          {% elif kind == 'confirmed' %}
+            {{ 'You' if item_by_me else name }} confirmed the {{ lesson.skill.name }} lesson happened.
+            Waiting for {{ name if item_by_me else 'you' }}.
+          {% else %}
+            {{ lesson.skill.name }} lesson completed. {{ 'You earned' if i_teach else 'You spent' }} 1 point.
+          {% endif %}
+          <a href="{{ url_for('lessons.index') }}#lesson-{{ lesson.id }}">View lesson</a>
+        </p>
+      {% endif %}
     {% else %}
       <p class="muted">Say hi to {{ name }} and tell them what you'd like to learn or share.</p>
     {% endfor %}
