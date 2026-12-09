@@ -405,15 +405,26 @@ def new_request(other_id):
             status = 400
         else:
             try:
-                request_lesson(current_user.id, other_id, role, skill_id, scheduled_at, booking_key)
+                lesson = request_lesson(
+                    current_user.id, other_id, role, skill_id, scheduled_at, booking_key
+                )
             except ValueError as error:
                 flash(str(error), "error")
                 status = 400
             else:
-                flash(
-                    f"Your request was sent to {other.username}. "
-                    "They can accept or decline it in your chat.", "success",
-                )
+                if lesson.status == "requested":
+                    flash(
+                        f"Your request was sent to {other.username}. "
+                        "They can accept or decline it in your chat.", "success",
+                    )
+                else:
+                    # Retrying an old form returns its saved lesson, which may have moved on.
+                    state_message = {
+                        "scheduled": "This lesson has already been accepted.",
+                        "completed": "This lesson is already completed.",
+                        "cancelled": "This lesson was cancelled.",
+                    }[lesson.status]
+                    flash(f"{state_message} No new request was sent.", "info")
                 return redirect(url_for("lessons.index"))
     return render_template(
         "request_lesson.html", other=other, learn_skills=learn_skills,
