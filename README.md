@@ -37,6 +37,37 @@ stop the app and move the SQLite file (by default `instance/skills.db`) to a
 backup location. Run the seed command to create a fresh test database.
 For databases that already have skill categories, follow the upgrade steps below.
 
+### Try the app with demo accounts
+
+`python run.py` loads the skill catalog and the security questions every time it
+starts (it only adds what is missing, and never deletes anything). To also create
+six fake users with teach/learn skills that overlap, so matching and filters have
+something to show, start the app with:
+
+```bash
+python demo_run.py     # or: make demo
+```
+
+Equivalent for `flask run`: `python -m flask --app app seed --demo`. It is safe to
+run again: accounts that already exist are skipped and never changed.
+
+| Username | Email | Teaches | Learns |
+|---|---|---|---|
+| ana | ana@example.com | Python, Flask, SQL | Guitar, Photography, Japanese |
+| ben | ben@example.com | Guitar, Piano, Music Theory | Python, Spanish, Chess |
+| carla | carla@example.com | Spanish, Cooking, Photography | Flask, Yoga, English |
+| dev | dev@example.com | Japanese, Chess, Yoga | SQL, Guitar, Cooking |
+| emma | emma@example.com | English, Public Speaking, Graphic Design | Spanish, Piano, Python |
+| gina | gina@example.com | Woodworking, Knitting, Origami | Astronomy, Latin, Surfing |
+
+Every demo account has the password `demo-password`, and the answer `demo` to the
+first security question ("What was the name of your first pet?"). Ana and Ben fit
+each other, Gina fits nobody, and you can still sign up with your own account.
+These logins are public, so use `run.py` (not `demo_run.py`) for anything real.
+
+If the app fails with `no such column`, the database file was created by an older
+version: stop the app, move `instance/skills.db` away and start it again.
+
 ### Upgrade an existing database
 
 Before starting an updated installation that already has a database, stop the
@@ -100,6 +131,7 @@ The Makefile selects `.venv/bin/python` on macOS/Linux and
 make setup  # create the virtual environment and install dependencies
 make seed   # load the fixed skill categories and skills
 make dev    # start the app on port 5001 with hot reload
+make demo   # same, with the demo users
 make test   # run tests
 ```
 
@@ -164,10 +196,17 @@ docker build -t skills-marketplace .
 docker run -p 5001:5001 skills-marketplace
 ```
 
+The container starts `demo_run.py`, so it comes with the demo accounts above (open
+http://127.0.0.1:5001 and sign in as `ana` / `demo-password`). The database lives
+inside the container and is created again, with the demo users, on every new
+container. To start without demo accounts, change `CMD` in the `Dockerfile` to
+`run.py`.
+
 ## Layout
 
 ```
-run.py              starts the app
+run.py              starts the app (loads the catalog first)
+demo_run.py         starts the app with the demo users
 Makefile            setup, dev and test shortcuts
 app/__init__.py     create_app(): config, database, blueprints
 app/config.py       secret key and database URL

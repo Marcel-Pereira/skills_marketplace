@@ -6,10 +6,13 @@ PYTHON := .venv/bin/python
 BOOTSTRAP_PYTHON := python3
 endif
 
-.PHONY: dev setup seed test
+.PHONY: dev demo setup seed test
 
 dev:
 	"$(PYTHON)" run.py
+
+demo:
+	"$(PYTHON)" demo_run.py
 
 setup:
 	$(BOOTSTRAP_PYTHON) -m venv .venv
