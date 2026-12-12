@@ -44,6 +44,24 @@ def create_app(test_config=None):
         seed_security_questions()
         print("Seeded categories, skills, and security questions.")
 
+    # Run with 'flask --app app seed-demo' to load the catalog plus demo people, chats and lessons.
+    @app.cli.command("seed-demo")
+    def seed_demo_command():
+        """Load the catalog, then the demo accounts (see app/demo_data.py)."""
+        from app.demo_data import seed_demo
+        seed_skills()
+        seed_security_questions()
+        if seed_demo():
+            print("Added demo accounts. Every password is demo1234 (see the README).")
+        else:
+            print("Demo accounts are already there.")
+
+    # The login page tells testers the demo password, but only when the demo data is loaded
+    def demo_loaded():
+        from app.models import User
+        return User.query.filter_by(username="demo").first() is not None
+    app.add_template_global(demo_loaded)
+
     with app.app_context():
         db.create_all()
 
