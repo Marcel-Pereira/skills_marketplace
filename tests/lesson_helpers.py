@@ -67,14 +67,18 @@ def post_form(client, path, data=None, **extra):
 def balances(app, people):
     """Return {role: (points, reserved, available)} and check the reservation rule.
 
-    The rule: a person's reserved points always equal the number of accepted, unfinished
-    lessons where they are the learner. Checking it here covers every test that looks at
-    balances, whatever flow it went through.
+    The rule: a person's reserved points always equal the lessons that hold one of their
+    points as the learner: accepted, unfinished lessons, plus open requests they sent
+    themselves. Checking it here covers every test that looks at balances, whatever flow
+    it went through.
     """
     with app.app_context():
         for user in User.query.all():
-            scheduled = Lesson.query.filter_by(learner_id=user.id, status="scheduled").count()
-            assert user.reserved_points == scheduled, f"{user.username}: reserved != scheduled"
+            holding = Lesson.query.filter_by(learner_id=user.id, status="scheduled").count()
+            holding += Lesson.query.filter_by(
+                learner_id=user.id, requested_by_id=user.id, status="requested"
+            ).count()
+            assert user.reserved_points == holding, f"{user.username}: reserved != lessons holding a point"
         return {
             role: (user.points, user.reserved_points, user.available_points)
             for role in ("learner", "teacher", "outsider")
