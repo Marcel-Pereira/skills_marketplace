@@ -39,15 +39,31 @@ def create_app(test_config=None):
     app.cli.add_command(upgrade_db_command)
 
     from app import models
-    from app.seed import seed_security_questions, seed_skills
+    from app.seed import seed_reference_data
 
     # Run with 'flask --app app seed' to load the fixed skill catalog.
     @app.cli.command("seed")
     def seed_command():
         """Load the fixed categories, skills, and security questions."""
-        seed_skills()
-        seed_security_questions()
+        seed_reference_data()
         print("Seeded categories, skills, and security questions.")
+
+    # Run with 'flask --app app seed-demo' to load the catalog plus demo people, chats and lessons.
+    @app.cli.command("seed-demo")
+    def seed_demo_command():
+        """Load the catalog, then the demo accounts (see app/demo_data.py)."""
+        from app.demo_data import seed_demo
+        seed_reference_data()
+        if seed_demo():
+            print("Added demo accounts. Every password is demo1234 (see the README).")
+        else:
+            print("Demo accounts are already there.")
+
+    # The login page tells testers the demo password, but only when the demo data is loaded
+    def demo_loaded():
+        from app.models import User
+        return User.query.filter_by(email="demo@demo.test").first() is not None
+    app.add_template_global(demo_loaded)
 
     with app.app_context():
         db.create_all()

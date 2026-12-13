@@ -178,3 +178,12 @@ def seed_skills():
                 db.session.add(Skill(name=skill_name, category_id=category.id))
 
     db.session.commit()
+
+
+def seed_reference_data():
+    """Load what the app cannot work without: the skill catalog and the recovery questions.
+
+    Without them the skill pickers are empty and nobody can sign up. Safe to run many times.
+    """
+    seed_skills()
+    seed_security_questions()
