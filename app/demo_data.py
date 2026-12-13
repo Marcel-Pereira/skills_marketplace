@@ -85,7 +85,7 @@ PEOPLE = {
              ["Guitar", "Music Theory", "Chess"], ["Spanish", "Cooking", "Statistics"]),
     "maria fernanda gonzalez": ("MX", "America/Mexico_City", "2004-02-22",
                                 "University student in Mexico City with a long username.",
-                                ["Spanish", "Salsa", "Mexican Cuisine"], ["English", "Python", "Photography"]),
+                                ["Spanish", "Salsa", "Mexican Cuisine"], ["English", "Python", "Photography", "Yoga"]),
 }
 
 # (teacher, learner, skill, requested by, scheduled in hours from now, status, who confirmed)
