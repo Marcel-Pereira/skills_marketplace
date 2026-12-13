@@ -52,7 +52,7 @@ def test_running_it_again_adds_nothing(app, demo):
         assert User.query.count() == len(PEOPLE)
 
 
-@pytest.mark.parametrize("name", ["demo", "broke", "alex", "maria_fernanda_gonzalez"])
+@pytest.mark.parametrize("name", ["demo", "broke", "alex", "maria fernanda gonzalez"])
 def test_demo_accounts_can_sign_in(app, demo, name):
     client = app.test_client()
     response = client.post("/login", data={"username": name, "password": PASSWORD})
