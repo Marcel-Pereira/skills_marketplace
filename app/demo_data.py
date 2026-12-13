@@ -83,7 +83,7 @@ PEOPLE = {
     # No country, timezone, bio or birthday: shows how the app looks when someone keeps their profile empty.
     "alex": (None, None, None, None,
              ["Guitar", "Music Theory", "Chess"], ["Spanish", "Cooking", "Statistics"]),
-    "maria_fernanda_gonzalez": ("MX", "America/Mexico_City", "2004-02-22",
+    "maria fernanda gonzalez": ("MX", "America/Mexico_City", "2004-02-22",
                                 "University student in Mexico City with a long username.",
                                 ["Spanish", "Salsa", "Mexican Cuisine"], ["English", "Python", "Photography"]),
 }
