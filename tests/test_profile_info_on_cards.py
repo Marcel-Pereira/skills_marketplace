@@ -11,7 +11,7 @@ from app.profile_forms import about_person
 
 WINTER = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
 SUMMER = datetime(2026, 7, 15, 12, 0, tzinfo=timezone.utc)
-CARD_PAGES = ["/dashboard?mode=learner", "/dashboard?mode=sharer", "/matches"]
+CARD_PAGES = ["/dashboard?mode=learner", "/dashboard?mode=sharer", "/dashboard?mode=both"]
 
 
 def person(country=None, zone=None):

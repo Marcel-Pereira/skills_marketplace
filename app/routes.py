@@ -1,4 +1,5 @@
 from datetime import date
+from urllib.parse import urlencode
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
@@ -331,8 +332,22 @@ def dashboard():
     """Find people whose skills match the signed-in user's interests."""
 
     mode = request.args.get("mode", "learner")
-    if mode not in ("learner", "sharer"):
+    if mode not in ("learner", "sharer", "both"):
         mode = "learner"
+
+    if mode == "both":
+        picked_teaching = clean_selection(request.args.getlist("teach_skill"))
+        picked_learning = clean_selection(request.args.getlist("learn_skill"))
+        matches, teaching_groups, learning_groups = get_two_way_matches(
+            current_user, picked_teaching, picked_learning
+        )
+        return render_template(
+            "dashboard.html", mode=mode, matches=matches,
+            picked_teaching=picked_teaching, picked_learning=picked_learning,
+            teaching_groups=teaching_groups, learning_groups=learning_groups,
+            teaching_open=request.args.get("teach_open") == "1",
+            learning_open=request.args.get("learn_open") == "1",
+        )
 
     # Learners look for teachers. Sharers look for learners.
     if mode == "sharer":
@@ -445,12 +460,10 @@ def dashboard():
 
 # --- Two-way Matches (Issue #44) ---
 
-@main.route("/matches")
-@login_required
-def matches():
-    """Show only people with a skill exchange in both directions."""
-    my_learns = set(get_user_skills(current_user, "learn"))
-    my_teaches = set(get_user_skills(current_user, "teach"))
+def get_two_way_matches(user, picked_teaching, picked_learning):
+    """Return two-way matches and the teaching/learning dropdown options."""
+    my_learns = set(get_user_skills(user, "learn"))
+    my_teaches = set(get_user_skills(user, "teach"))
 
     people = {}
     listings = []
@@ -458,7 +471,7 @@ def matches():
     if my_learns and my_teaches:
         listings = Listing.query.filter(
             Listing.is_active.is_(True),
-            Listing.user_id != current_user.id
+            Listing.user_id != user.id
         ).all()
 
         for listing in listings:
@@ -496,9 +509,6 @@ def matches():
         person["name"].lower()
     ))
 
-    picked_teaching = clean_selection(request.args.getlist("teach_skill"))
-    picked_learning = clean_selection(request.args.getlist("learn_skill"))
-
     # Count skills before applying either filter, so selecting one does not hide
     # options in the other. Only genuine exchanges contribute options or counts.
     categories = get_categories()
@@ -529,13 +539,16 @@ def matches():
             if set(picked_learning).intersection(person["wants_from_me"])
         ]
 
-    return render_template(
-        "matches.html", matches=results,
-        picked_teaching=picked_teaching, picked_learning=picked_learning,
-        teaching_groups=teaching_groups, learning_groups=learning_groups,
-        teaching_open=request.args.get("teach_open") == "1",
-        learning_open=request.args.get("learn_open") == "1",
-    )
+    return results, teaching_groups, learning_groups
+
+
+@main.route("/matches")
+@login_required
+def matches():
+    """Keep older Both ways links working after moving it to the dashboard."""
+    params = request.args.to_dict(flat=False)
+    params["mode"] = ["both"]
+    return redirect(f"{url_for('main.dashboard')}?{urlencode(params, doseq=True)}")
 
 
 # --- Profile ---

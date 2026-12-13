@@ -1,4 +1,6 @@
-"""Tests for the two-way Matches page (Issue #44)."""
+"""Tests for the Both ways dashboard mode and legacy Matches links."""
+
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 
@@ -67,9 +69,10 @@ def matching_people(app, catalog, user_id):
         db.session.commit()
 
 
-def test_matches_requires_login(client):
-    """Signed-out users cannot access the Matches page."""
-    response = client.get("/matches")
+@pytest.mark.parametrize("path", ["/dashboard?mode=both", "/matches"])
+def test_matches_requires_login(client, path):
+    """Both the dashboard mode and legacy link require sign-in."""
+    response = client.get(path)
 
     assert response.status_code == 302
     assert "/login" in response.headers["Location"]
@@ -78,7 +81,7 @@ def test_matches_requires_login(client):
 def test_matches_shows_two_way_match(
     authenticated_client, matching_people
 ):
-    response = authenticated_client.get("/matches")
+    response = authenticated_client.get("/dashboard?mode=both")
 
     assert response.status_code == 200
     assert b"<h3>mutual-match</h3>" in response.data
@@ -87,7 +90,7 @@ def test_matches_shows_two_way_match(
 def test_matches_shows_both_skill_lists(
     authenticated_client, matching_people
 ):
-    response = authenticated_client.get("/matches")
+    response = authenticated_client.get("/dashboard?mode=both")
 
     assert b"Can teach:" in response.data
     assert b"Wants to learn:" in response.data
@@ -102,7 +105,7 @@ def test_matches_shows_both_skill_lists(
 def test_matches_excludes_one_way_matches(
     authenticated_client, matching_people
 ):
-    response = authenticated_client.get("/matches")
+    response = authenticated_client.get("/dashboard?mode=both")
 
     assert b"teacher-only" not in response.data
     assert b"learner-only" not in response.data
@@ -111,7 +114,7 @@ def test_matches_excludes_one_way_matches(
 def test_matches_excludes_inactive_listings(
     authenticated_client, matching_people
 ):
-    response = authenticated_client.get("/matches")
+    response = authenticated_client.get("/dashboard?mode=both")
 
     assert b"inactive-match" not in response.data
 
@@ -119,7 +122,7 @@ def test_matches_excludes_inactive_listings(
 def test_matches_excludes_unrelated_people(
     authenticated_client, matching_people
 ):
-    response = authenticated_client.get("/matches")
+    response = authenticated_client.get("/dashboard?mode=both")
 
     assert b"unrelated-person" not in response.data
 
@@ -127,7 +130,7 @@ def test_matches_excludes_unrelated_people(
 def test_matches_displays_each_person_once(
     authenticated_client, matching_people
 ):
-    response = authenticated_client.get("/matches")
+    response = authenticated_client.get("/dashboard?mode=both")
 
     assert response.data.count(
         b"<h3>mutual-match</h3>"
@@ -142,13 +145,13 @@ def test_matches_excludes_current_user(
         add_listing(user_id, "Python", "teach")
         db.session.commit()
 
-    response = authenticated_client.get("/matches")
+    response = authenticated_client.get("/dashboard?mode=both")
 
     assert b"<h3>test-user</h3>" not in response.data
 
 
 def test_matches_empty_state(authenticated_client):
-    response = authenticated_client.get("/matches")
+    response = authenticated_client.get("/dashboard?mode=both")
 
     assert response.status_code == 200
     assert b"No two-way matches yet" in response.data
@@ -158,12 +161,42 @@ def test_matches_empty_state(authenticated_client):
 def test_matches_navigation_link(authenticated_client):
     response = authenticated_client.get("/dashboard")
 
-    assert b'href="/matches"' in response.data
+    assert b'href="/dashboard?mode=both"' in response.data
 
 
 def test_matches_connect_link(
     authenticated_client, matching_people
 ):
-    response = authenticated_client.get("/matches")
+    response = authenticated_client.get("/dashboard?mode=both")
 
     assert b'href="/chat/mutual-match"' in response.data
+
+
+@pytest.mark.parametrize("filters", [
+    [],
+    [
+        ("teach_skill", "Python"), ("teach_skill", "Spanish"),
+        ("teach_skill", "Python"), ("learn_skill", "Arabic"),
+        ("learn_skill", "Guitar"), ("teach_open", "1"), ("learn_open", "0"),
+        ("mode", "sharer"), ("mode", "learner"),
+    ],
+])
+def test_legacy_matches_link_redirects_without_losing_filter_values(
+    authenticated_client, filters
+):
+    response = authenticated_client.get("/matches?" + urlencode(filters))
+
+    assert response.status_code == 302
+    destination = urlsplit(response.headers["Location"])
+    expected = parse_qs(urlencode(filters))
+    expected["mode"] = ["both"]
+    assert destination.path == "/dashboard"
+    assert parse_qs(destination.query) == expected
+
+
+def test_unknown_dashboard_mode_falls_back_to_learner(authenticated_client):
+    response = authenticated_client.get("/dashboard?mode=unknown")
+
+    assert response.status_code == 200
+    assert b"Find someone to learn from</h1>" in response.data
+    assert b'name="mode" value="learner"' in response.data

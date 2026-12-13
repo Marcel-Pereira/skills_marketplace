@@ -10,22 +10,27 @@
 {% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
 {% block content %}
 <div class="dashboard">
-  {# Mode switch: Learner and Sharer reload the dashboard, Both ways opens the two-way matches page #}
+  {# Each mode uses the same dashboard shell. #}
   <div class="page-top">
     <div class="mode-switch">
       <a href="{{ url_for('main.dashboard', mode='learner') }}" class="{{ 'active' if mode == 'learner' }}">Learner</a>
       <a href="{{ url_for('main.dashboard', mode='sharer') }}" class="{{ 'active' if mode == 'sharer' }}">Sharer</a>
-      <a href="{{ url_for('main.matches') }}">Both ways</a>
+      <a href="{{ url_for('main.dashboard', mode='both') }}" class="{{ 'active' if mode == 'both' }}">Both ways</a>
     </div>
     {{ points_balance(current_user) }}
   </div>
 
-  {% if mode == "sharer" %}
+  {% if mode == "both" %}
+    <h1>Find someone to learn from and teach</h1>
+  {% elif mode == "sharer" %}
     <h1>Find someone to teach</h1>
   {% else %}
     <h1>Find someone to learn from</h1>
   {% endif %}
 
+  {% if mode == "both" %}
+    {% include "_both_ways.html" %}
+  {% else %}
   {# Filter options for the current Learner or Sharer page. #}
   <div class="filter-row">
     <span class="muted">Filter:</span>
@@ -94,6 +99,7 @@
   {% else %}
     <p class="muted">No one matches these skills yet. Try others, or add more skills on your <a href="{{ url_for('main.profile') }}">profile</a>.</p>
   {% endfor %}
+  {% endif %}
 
 </div>
 {% endblock %}
