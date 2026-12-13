@@ -40,11 +40,11 @@ something to show.
 
 | Username | Teaches | Wants to learn | Shows |
 |---|---|---|---|
-| demo | Python, Statistics, Excel | Spanish, Guitar, Graphic Design | Every lesson state: a request to answer, one waiting on carmen, an accepted lesson, past lessons to confirm, a completed one and a cancelled one. Two-way matches with carmen, mateo, alex, maria_fernanda_gonzalez |
+| demo | Python, Statistics, Excel | Spanish, Guitar, Graphic Design | Every lesson state: a request to answer, one waiting on carmen, an accepted lesson, past lessons to confirm, a completed one and a cancelled one. Two-way matches with carmen, mateo, alex, maria fernanda gonzalez |
 | broke | Chess, Trivia, Board Games | Python, Piano, Cooking | 0 available points (all 3 reserved), so it can't ask to learn |
 | alex | Guitar, Music Theory, Chess | Spanish, Cooking, Statistics | An empty profile (no country, timezone or bio) |
 | fatima | Baking, French, Arabic | Digital Marketing, Photography, Python | A long bio ("Read more") |
-| maria_fernanda_gonzalez | Spanish, Salsa, Mexican Cuisine | English, Python, Photography | A long username |
+| maria fernanda gonzalez | Spanish, Salsa, Mexican Cuisine | English, Python, Photography | A long username |
 | mateo, carmen, linh, jiwoo, amara, hiroshi, priya, lucas, sofia, omar, chloe, noah | 3 to 4 each | 3 each | Ordinary people with chats and some finished lessons |
 
 If you sign up yourself, these skills have the most people to match with:
