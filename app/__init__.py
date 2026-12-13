@@ -18,6 +18,11 @@ def create_app(test_config=None):
     db.init_app(app)
     login_manager.init_app(app)
 
+    # {{ some_utc_time | local('%d %b %H:%M') }} shows a stored time in the signed-in person's timezone
+    from flask_login import current_user
+    from app.profile_forms import local_time
+    app.add_template_filter(lambda value, fmt: local_time(value, fmt, current_user), "local")
+
     # Templates call {{ form_token() }} inside every form that changes data (see security.py).
     from app.security import get_form_token
     app.add_template_global(get_form_token, "form_token")

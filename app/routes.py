@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app import db
-from app.lessons import lesson_prompts
+from app.lessons import lesson_events, lesson_only_chats, lesson_prompts
 from app.messaging import get_conversation, list_conversations, send_message
 from app.models import (
     MAX_MESSAGE_LENGTH, Category, Listing, SecurityQuestion, Skill, User, normalize_string,
@@ -148,9 +148,21 @@ def signup():
             return signup_page(409)
 
         login_user(user)
+        save_browser_timezone(user)
         return redirect(url_for("main.onboarding_learn"))
 
     return signup_page()
+
+
+def save_browser_timezone(user):
+    """Sign-up and login send the browser's timezone in a hidden field. If the person has
+    none saved yet, keep it, so their lesson times show in local time from the start.
+    A timezone they chose themselves is never replaced; they can change it in Profile."""
+    detected = request.form.get("browser_timezone", "")
+    if not user.timezone and detected in TIMEZONE_NAMES:
+        user.timezone = detected
+        db.session.commit()
+
 
 @main.route("/login", methods=["GET", "POST"])
 def login():
@@ -172,6 +184,7 @@ def login():
             ), 401
 
         login_user(user)
+        save_browser_timezone(user)
         return redirect(url_for("main.dashboard"))
 
     return render_template("login.html")
@@ -597,8 +610,12 @@ def profile():
 @main.route("/messages")
 @login_required
 def messages():
-    """Everyone I have exchanged messages with, newest conversation first."""
-    return render_template("messages.html", conversations=list_conversations(current_user.id))
+    """Everyone I have exchanged messages with, newest conversation first, then people
+    I only have lessons with (no messages yet)."""
+    conversations = list_conversations(current_user.id)
+    listed = {conversation.other_user.id for conversation in conversations}
+    return render_template("messages.html", conversations=conversations,
+                           lesson_chats=lesson_only_chats(current_user.id, listed))
 
 
 @main.route("/chat/<name>", methods=["GET", "POST"])
@@ -632,9 +649,19 @@ def chat(name):
             return redirect(url_for("main.chat", name=name))
 
     lesson_requests, lesson_confirmations = lesson_prompts(current_user.id, other_user.id)
+
+    # Messages and lesson steps (requested, accepted, completed) in one list, oldest first,
+    # so the chat shows what happened to each lesson right where it happened.
+    messages = get_conversation(current_user.id, other_user.id)
+    timeline = [(message.created_at, "message", message) for message in messages]
+    timeline += [(time, step, lesson)
+                 for time, step, lesson in lesson_events(current_user.id, other_user.id)]
+    timeline.sort(key=lambda item: item[0])
+
     return render_template(
         "chat.html", name=name, other_user=other_user, draft=draft,
-        conversation=get_conversation(current_user.id, other_user.id),
+        about=about_person(other_user), bio=(other_user.bio or "").strip(),
+        timeline=timeline,
         lesson_requests=lesson_requests, lesson_confirmations=lesson_confirmations,
         max_length=MAX_MESSAGE_LENGTH,
     ), status

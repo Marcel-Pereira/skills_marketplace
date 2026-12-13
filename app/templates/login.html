@@ -19,6 +19,9 @@
         <p class="form-error">{{ login_error }}</p>
       {% endif %}
       <button type="submit">Login</button>
+      {# Filled in by the browser, so a new account gets local times without visiting Profile #}
+      <input type="hidden" name="browser_timezone" id="browser-timezone">
+      <script>document.getElementById("browser-timezone").value = Intl.DateTimeFormat().resolvedOptions().timeZone;</script>
     </form>
     <p class="auth-switch"><a href="{{ url_for('recovery.forgot_password') }}">Forgot password?</a></p>
     <p class="auth-switch">New here? <a href="{{ url_for('main.signup') }}">Sign up</a></p>
