@@ -1,7 +1,8 @@
 """Exercise lesson points through requests, acceptance, confirmation, cancellation and upgrades.
 
-A point is only *reserved* when a request is accepted (not when it is sent), and only
-*moves* from the learner to the teacher when both people confirm after the lesson time.
+A point is *reserved* when the learner commits: when they send a request to learn, or
+when they accept a teacher's offer. It only *moves* from the learner to the teacher when
+both people confirm after the lesson time.
 Most checks go through the real pages (client.post), the race tests call the functions
 in app/lessons.py directly from several threads.
 """
@@ -19,7 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app import create_app, db
 from app.lessons import (
-    LEARN, accept_lesson, cancel_lesson, confirm_lesson, existing_request, request_lesson,
+    LEARN, TEACH, accept_lesson, cancel_lesson, confirm_lesson, existing_request, request_lesson,
 )
 from app.models import Lesson, Listing, User
 from lesson_helpers import (
@@ -39,13 +40,11 @@ def test_signup_starts_with_three_points_and_balance_is_visible(client, app, use
     assert "3 points" in response.get_data(as_text=True)
 
 
-def test_sending_a_request_reserves_nothing_and_accepting_reserves_one_point(
-    app, authenticated_client, people
-):
+def test_asking_to_learn_reserves_a_point_right_away(app, authenticated_client, people):
     lesson_id = requested_lesson(app, authenticated_client, people)
-    # A request is only a proposal: no point is reserved and nothing is paid.
+    # The learner committed by asking: one point is reserved now, nothing is paid.
     assert balances(app, people) == {
-        "learner": (3, 0, 3), "teacher": (3, 0, 3), "outsider": (3, 0, 3)
+        "learner": (3, 1, 2), "teacher": (3, 0, 3), "outsider": (3, 0, 3)
     }
     with app.app_context():
         lesson = db.session.get(Lesson, lesson_id)
@@ -58,7 +57,7 @@ def test_sending_a_request_reserves_nothing_and_accepting_reserves_one_point(
 
     teacher = signed_in_client(app, "points-teacher")
     assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 302
-    # Accepting reserves one point of the learner, but does not transfer it.
+    # Accepting keeps that one reservation (no second point) and transfers nothing.
     assert balances(app, people) == {
         "learner": (3, 1, 2), "teacher": (3, 0, 3), "outsider": (3, 0, 3)
     }
@@ -70,13 +69,44 @@ def test_sending_a_request_reserves_nothing_and_accepting_reserves_one_point(
         assert lesson.learner_confirmed_at is None
 
 
+def test_a_teachers_offer_reserves_the_point_when_the_learner_accepts(
+    app, authenticated_client, people
+):
+    teacher = signed_in_client(app, "points-teacher")
+    assert offer(teacher, people).status_code == 302
+    lesson_id = only_lesson_id(app)
+    # Nobody takes the learner's point without their say: nothing is reserved yet.
+    assert balances(app, people)["learner"] == (3, 0, 3)
+    assert post_form(authenticated_client, f"/lessons/{lesson_id}/accept").status_code == 302
+    assert balances(app, people)["learner"] == (3, 1, 2)
+    assert status_of(app, lesson_id) == "scheduled"
+
+
+@pytest.mark.parametrize("who", ["learner", "teacher"])
+def test_withdrawing_or_declining_a_learners_request_gives_the_point_back(
+    app, authenticated_client, people, who
+):
+    lesson_id = requested_lesson(app, authenticated_client, people)
+    client = authenticated_client if who == "learner" else signed_in_client(app, "points-teacher")
+    assert post_form(client, f"/lessons/{lesson_id}/cancel").status_code == 302
+    assert status_of(app, lesson_id) == "cancelled"
+    assert balances(app, people)["learner"] == (3, 0, 3)
+
+
+def test_declining_a_teachers_offer_involves_no_points(app, authenticated_client, people):
+    teacher = signed_in_client(app, "points-teacher")
+    assert offer(teacher, people).status_code == 302
+    assert post_form(authenticated_client, f"/lessons/{only_lesson_id(app)}/cancel").status_code == 302
+    assert balances(app, people)["learner"] == (3, 0, 3)
+
+
 def test_repeated_request_submission_keeps_one_lesson(app, authenticated_client, people):
     key = str(uuid4())
     for _ in range(2):
         assert ask(authenticated_client, people, booking_key=key).status_code == 302
     with app.app_context():
         assert db.session.query(Lesson).count() == 1
-    assert balances(app, people)["learner"] == (3, 0, 3)
+    assert balances(app, people)["learner"] == (3, 1, 2)  # one request, one point
 
 
 def test_repeated_accept_keeps_one_reservation(app, authenticated_client, people):
@@ -171,25 +201,43 @@ def test_pending_confirmation_keeps_reservation_and_prevents_cancellation(
 
 
 @pytest.mark.parametrize("starting_points", [1, 3])
-def test_accepting_cannot_reserve_more_than_available_points(
+def test_asking_cannot_reserve_more_than_available_points(
     app, authenticated_client, people, starting_points
 ):
     teacher = signed_in_client(app, "points-teacher")
     with app.app_context():
         db.session.get(User, people["learner"]).points = starting_points
         db.session.commit()
-    # Requests cost nothing, so the learner can ask for more lessons than they can pay.
-    for day in range(starting_points + 1):
+    # Each request reserves a point, so the learner can't ask for more than they can pay.
+    for day in range(starting_points):
         assert ask(authenticated_client, people, scheduled_at=in_hours(24 * (day + 1))
                    ).status_code == 302
+    assert ask(authenticated_client, people, scheduled_at=in_hours(24 * 9)).status_code == 400
+    assert balances(app, people)["learner"] == (starting_points, starting_points, 0)
+    # Every request that was sent can be accepted: the teacher is never refused.
     with app.app_context():
         lesson_ids = [lesson.id for lesson in Lesson.query.order_by(Lesson.id)]
-    for lesson_id in lesson_ids[:-1]:
+    assert len(lesson_ids) == starting_points
+    for lesson_id in lesson_ids:
         assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 302
-    # The last one is refused and stays a request.
-    assert post_form(teacher, f"/lessons/{lesson_ids[-1]}/accept").status_code == 400
     assert balances(app, people)["learner"] == (starting_points, starting_points, 0)
-    assert status_of(app, lesson_ids[-1]) == "requested"
+
+
+def test_accepting_offers_cannot_reserve_more_than_available_points(
+    app, authenticated_client, people
+):
+    teacher = signed_in_client(app, "points-teacher")
+    with app.app_context():
+        db.session.get(User, people["learner"]).points = 1
+        db.session.commit()
+    for day in (1, 2):
+        assert offer(teacher, people, scheduled_at=in_hours(24 * day)).status_code == 302
+    with app.app_context():
+        first, second = [lesson.id for lesson in Lesson.query.order_by(Lesson.id)]
+    assert post_form(authenticated_client, f"/lessons/{first}/accept").status_code == 302
+    assert post_form(authenticated_client, f"/lessons/{second}/accept").status_code == 400
+    assert balances(app, people)["learner"] == (1, 1, 0)
+    assert status_of(app, second) == "requested"
 
 
 def test_a_learner_without_an_available_point_cannot_ask_for_a_lesson(
@@ -342,19 +390,52 @@ def new_request(app, people, hours):
         ).id
 
 
+def new_offer(app, people, hours):
+    """Save an offer from the teacher to teach the learner and return its id."""
+    with app.app_context():
+        return request_lesson(
+            people["teacher"], people["learner"], TEACH, people["skill"],
+            now() + timedelta(hours=hours), str(uuid4()),
+        ).id
+
+
+def test_concurrent_requests_cannot_reserve_the_last_point_twice(persistent_app):
+    app, people = persistent_app
+    with app.app_context():
+        db.session.get(User, people["learner"]).points = 1
+        db.session.commit()
+    barrier = Barrier(2)
+
+    def ask_at(hours):
+        with app.app_context():
+            barrier.wait(timeout=10)
+            try:
+                new_request(app, people, hours)
+                return "sent"
+            except ValueError:
+                return "unavailable"
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(ask_at, [24, 48]))
+    assert sorted(results) == ["sent", "unavailable"]
+    assert balances(app, people)["learner"] == (1, 1, 0)
+    with app.app_context():
+        assert db.session.query(Lesson).count() == 1
+
+
 def test_concurrent_accepts_cannot_reserve_the_last_point_twice(persistent_app):
     app, people = persistent_app
     with app.app_context():
         db.session.get(User, people["learner"]).points = 1
         db.session.commit()
-    first, second = new_request(app, people, 24), new_request(app, people, 48)
+    first, second = new_offer(app, people, 24), new_offer(app, people, 48)
     barrier = Barrier(2)
 
     def accept(lesson_id):
         with app.app_context():
             barrier.wait(timeout=10)
             try:
-                accept_lesson(lesson_id, people["teacher"])
+                accept_lesson(lesson_id, people["learner"])
                 return "accepted"
             except ValueError:
                 return "unavailable"
@@ -451,7 +532,7 @@ def test_simultaneous_retries_return_the_same_request(persistent_app, monkeypatc
         futures = [executor.submit(send) for _ in range(2)]
         lesson_ids = [future.result() for future in futures]
     assert lesson_ids[0] == lesson_ids[1]
-    assert balances(app, people)["learner"] == (3, 0, 3)
+    assert balances(app, people)["learner"] == (3, 1, 2)  # one request, one point
     with app.app_context():
         assert db.session.query(Lesson).count() == 1
 

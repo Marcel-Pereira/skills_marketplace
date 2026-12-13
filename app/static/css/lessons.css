@@ -10,3 +10,6 @@
 .lessons-page .lesson-actions form { margin: 0; }
 .lessons-page .lesson-booking input, .lessons-page .lesson-booking select { box-sizing: border-box; min-width: 0; width: 100%; }
 .lessons-page .lesson-booking p { margin: 0; }
+
+/* Long usernames also appear in booking headings and confirmation notices. */
+.lessons-page, .flash { overflow-wrap: anywhere; }

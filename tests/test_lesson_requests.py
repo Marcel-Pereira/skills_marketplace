@@ -45,7 +45,9 @@ def test_the_sender_cannot_accept_their_own_request(app, authenticated_client, p
         lesson_id, client = only_lesson_id(app), teacher
     assert post_form(client, f"/lessons/{lesson_id}/accept").status_code == 400
     assert status_of(app, lesson_id) == "requested"
-    assert balances(app, people) == UNCHANGED
+    # The learner's own request reserved their point when sent; a teacher's offer did not.
+    learner = (3, 1, 2) if sender == "learner" else (3, 0, 3)
+    assert balances(app, people) == {**UNCHANGED, "learner": learner}
 
 
 def test_a_request_whose_time_has_passed_can_only_be_declined(app, authenticated_client, people):
@@ -61,12 +63,14 @@ def test_a_request_whose_time_has_passed_can_only_be_declined(app, authenticated
 def test_accepting_without_an_available_point_keeps_the_request_open(
     app, authenticated_client, people
 ):
-    lesson_id = requested_lesson(app, authenticated_client, people)
+    # A teacher's offer: the learner's point is only reserved when the learner accepts.
+    teacher = signed_in_client(app, "points-teacher")
+    assert offer(teacher, people).status_code == 302
+    lesson_id = only_lesson_id(app)
     with app.app_context():
         db.session.get(User, people["learner"]).points = 0
         db.session.commit()
-    teacher = signed_in_client(app, "points-teacher")
-    assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 400
+    assert post_form(authenticated_client, f"/lessons/{lesson_id}/accept").status_code == 400
     assert status_of(app, lesson_id) == "requested"
     assert balances(app, people)["learner"] == (0, 0, 0)
 
@@ -90,7 +94,7 @@ def test_a_request_cannot_be_confirmed_before_it_is_accepted(app, authenticated_
         lesson = db.session.get(Lesson, lesson_id)
         assert lesson.status == "requested"
         assert lesson.teacher_confirmed_at is None and lesson.learner_confirmed_at is None
-    assert balances(app, people) == UNCHANGED
+    assert balances(app, people) == {**UNCHANGED, "learner": (3, 1, 2)}  # reserved when asked
 
 
 # --- Who can be the learner or the teacher ---
@@ -170,6 +174,9 @@ def test_the_request_page_explains_a_missing_group(app, authenticated_client, pe
 
 def test_the_lessons_page_lists_every_status_for_both_people(app, authenticated_client, people):
     teacher = signed_in_client(app, "points-teacher")
+    with app.app_context():
+        db.session.get(User, people["learner"]).points = 4  # each request reserves a point
+        db.session.commit()
     for days in (1, 2, 3, 4):
         assert ask(authenticated_client, people, scheduled_at=in_hours(24 * days)).status_code == 302
     with app.app_context():
