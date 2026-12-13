@@ -2,18 +2,23 @@
 
 Load it with `flask --app app seed-demo` (or `make seed-demo`); the command loads the skill
 catalog first. Every demo account's password is demo1234 and its security answer is "demo".
-Safe to run again: it does nothing if the demo accounts already exist. The README lists
+Safe to run again: it never changes an existing account. A demo person whose username
+or email is already taken (by a real user or an earlier run) is skipped, along with their
+lessons and messages. The README lists
 the accounts and what each one shows.
 
 Lesson times are set relative to when the command runs. To get fresh times, delete the
 database (instance/skills.db) and run the command again.
 
 Points are not typed in by hand. Each person starts with 3, and the lessons below
-decide the rest (completed lessons move a point from learner to teacher, accepted
-lessons reserve one of the learner's points), so balance, reserved and available always add up.
+decide the rest (completed lessons move a point from learner to teacher; accepted lessons,
+and requests the learner sent, reserve one of the learner's points), so balance, reserved
+and available always add up.
 """
 import datetime as dt
 import uuid
+
+from sqlalchemy import or_
 
 from app import db
 from app.models import Lesson, Listing, Message, SecurityQuestion, Skill, User
@@ -126,15 +131,19 @@ MESSAGES = [
 
 
 def seed_demo():
-    """Add the demo people, skills, lessons and messages. Returns False if already there."""
-    if User.query.filter_by(username="demo").first():
-        return False
+    """Add the demo people, skills, lessons and messages. Returns False if nobody was added.
 
+    A person whose username or email is already taken is skipped and that account is left
+    untouched; lessons and messages involving a skipped person are skipped too.
+    """
     skills = {skill.name: skill for skill in Skill.query.all()}
     question = SecurityQuestion.query.order_by(SecurityQuestion.id).first()
     users = {}
     for name, (country, zone, born, bio, teaches, learns) in PEOPLE.items():
-        user = User(username=name, email=f"{name}@demo.test", country_code=country,
+        email = f"{name}@demo.test"
+        if User.query.filter(or_(User.username == name, User.email == email)).first():
+            continue
+        user = User(username=name, email=email, country_code=country,
                     timezone=zone, bio=bio, security_question_id=question.id, points=3, reserved_points=0,
                     date_of_birth=dt.date.fromisoformat(born) if born else None)
         user.set_password(PASSWORD)
@@ -145,10 +154,14 @@ def seed_demo():
             for skill_name in skill_names:
                 db.session.add(Listing(user_id=user.id, skill_id=skills[skill_name].id, type=kind))
         users[name] = user
+    if not users:
+        return False
 
     # Whole minutes, like times typed in the request form, so demo lessons can be matched exactly.
     now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, second=0, microsecond=0)
     for teacher, learner, skill, requested_by, hours, status, confirmed in LESSONS:
+        if not {teacher, learner} <= users.keys():
+            continue
         when = now + dt.timedelta(hours=hours)
         lesson = Lesson(teacher_id=users[teacher].id, learner_id=users[learner].id,
                         skill_id=skills[skill].id, requested_by_id=users[requested_by].id,
@@ -156,10 +169,11 @@ def seed_demo():
                         created_at=when - dt.timedelta(days=3))
         if status in ("scheduled", "completed"):
             lesson.accepted_at = when - dt.timedelta(days=2)
-        if status == "scheduled":
+        # The learner's point is reserved once they commit: they asked, or they accepted.
+        if status == "scheduled" or (status == "requested" and requested_by == learner):
             users[learner].reserved_points += 1
-            if confirmed == "learner":
-                lesson.learner_confirmed_at = when + dt.timedelta(hours=1)
+        if status == "scheduled" and confirmed == "learner":
+            lesson.learner_confirmed_at = when + dt.timedelta(hours=1)
         if status == "completed":
             lesson.teacher_confirmed_at = lesson.learner_confirmed_at = when + dt.timedelta(hours=1)
             lesson.completed_at = lesson.learner_confirmed_at
@@ -168,6 +182,8 @@ def seed_demo():
         db.session.add(lesson)
 
     for sender, receiver, text, hours_ago in MESSAGES:
+        if not {sender, receiver} <= users.keys():
+            continue
         db.session.add(Message(sender_id=users[sender].id, receiver_id=users[receiver].id,
                                body=text, created_at=now - dt.timedelta(hours=hours_ago)))
     db.session.commit()

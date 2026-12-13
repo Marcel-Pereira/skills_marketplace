@@ -27,7 +27,10 @@ Then open http://127.0.0.1:5001. You can sign up with your own account, or sign 
 one of the demo accounts below.
 
 `seed-demo` loads the skill catalog and the demo accounts. To start with an empty app
-instead, run `python -m flask --app app seed` (catalog only).
+instead, skip it: `python run.py` loads the skill catalog and security questions by itself
+on start, so sign-up works on a fresh database. Running `seed-demo` again changes nothing,
+and if a demo username or email is already taken by a real account, that demo person is
+skipped and the real account is left as it is.
 
 ### Demo accounts
 
@@ -56,8 +59,9 @@ delete `instance/skills.db` and run `seed-demo` again.
 
 ### Load the skill catalog
 
-Run the seed command before using a fresh installation. It loads the fixed
-categories and skills used by onboarding, profiles and dashboard filters.
+`python run.py` loads the catalog on start. You can also load it yourself with
+`python -m flask --app app seed`. It loads the fixed categories and skills used by
+onboarding, profiles and dashboard filters.
 Running it again adds any missing catalog entries and keeps existing accounts
 and saved choices.
 
