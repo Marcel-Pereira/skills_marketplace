@@ -199,7 +199,8 @@ docker run -p 5001:5001 skills-marketplace
 ```
 
 The container loads the skill catalog and the demo accounts on start, then serves the app
-at http://127.0.0.1:5001. Each new container starts with fresh demo data.
+at http://127.0.0.1:5001. Each new container starts with fresh demo data. This is for trying
+and grading the app, not for a real deployment: the demo accounts share a public password.
 
 ## Layout
 
