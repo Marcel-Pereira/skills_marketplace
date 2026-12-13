@@ -10,4 +10,11 @@
     <button>Continue</button>
   </form>
 
+  {# "Pick at least 3 skills (you picked 0)" is old once the picks change, so hide it then #}
+  <script>
+    document.querySelector("form").addEventListener("change", function () {
+      document.querySelectorAll(".flash.error").forEach(function (message) { message.hidden = true; });
+    });
+  </script>
+
 {% endblock %}

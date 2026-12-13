@@ -51,7 +51,7 @@
                   <label for="timezone">Timezone</label>
                   <select id="timezone" name="timezone" {% if errors.timezone %}aria-invalid="true"{% endif %}>
                     <option value="">Not specified</option>
-                    {% if values.timezone and values.timezone not in timezone_names %}<option value="{{ values.timezone }}" selected>{{ values.timezone }}</option>{% endif %}
+                    {% if values.timezone and values.timezone not in timezone_options %}<option value="{{ values.timezone }}" selected>{{ values.timezone }}</option>{% endif %}
                     {% for timezone in timezone_options %}<option value="{{ timezone }}" {% if values.timezone == timezone %}selected{% endif %}>{{ timezone | replace('_', ' ') }}</option>{% endfor %}
                   </select>
                   {% if errors.timezone %}<p class="profile-error" id="timezone-error" role="alert">{{ errors.timezone }}</p>{% endif %}

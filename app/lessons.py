@@ -132,6 +132,18 @@ def request_lesson(requester_id, other_id, role, skill_id, scheduled_at, booking
     ).first()
     if offered is None:
         raise ValueError("Choose a skill the teacher currently teaches.")
+    # The same two people can't have two open lessons at the same time (whatever the skill).
+    same_time = Lesson.query.filter(
+        or_(
+            and_(Lesson.teacher_id == teacher_id, Lesson.learner_id == learner_id),
+            and_(Lesson.teacher_id == learner_id, Lesson.learner_id == teacher_id),
+        ),
+        Lesson.scheduled_at == scheduled_at,
+        Lesson.status.in_(("requested", "scheduled")),
+    ).first()
+    if same_time is not None:
+        raise ValueError("You already have a lesson with this person at that time. Pick another time.")
+
     try:
         if role == LEARN:
             # The learner commits by asking: reserve the point now, only if one is free.
@@ -507,7 +519,7 @@ def accept(lesson_id):
         accept_lesson(lesson_id, current_user.id)
     except ValueError as error:
         flash(str(error), "error")
-        return render_lessons(400)
+        return go_back("lessons.index")  # a redirect, so refreshing doesn't send the form again
     flash("Lesson accepted. One point is reserved until the lesson is confirmed.", "success")
     return go_back("lessons.index")
 
@@ -520,7 +532,7 @@ def confirm(lesson_id):
         lesson = confirm_lesson(lesson_id, current_user.id)
     except ValueError as error:
         flash(str(error), "error")
-        return render_lessons(400)
+        return go_back("lessons.index")  # a redirect, so refreshing doesn't send the form again
     if lesson.status == "completed":
         flash("Lesson completed. One point moved from the learner to the teacher.", "success")
     else:
@@ -533,9 +545,15 @@ def confirm(lesson_id):
 def cancel(lesson_id):
     """Decline a request, withdraw my own request, or cancel a lesson nobody confirmed."""
     try:
-        cancel_lesson(lesson_id, current_user.id)
+        lesson = cancel_lesson(lesson_id, current_user.id)
     except ValueError as error:
         flash(str(error), "error")
-        return render_lessons(400)
-    flash("Lesson cancelled. Any reserved point is available again.", "success")
+        return go_back("lessons.index")  # a redirect, so refreshing doesn't send the form again
+    # A point was reserved if the lesson was accepted, or if the learner sent the request.
+    if lesson.accepted_at:
+        flash("Lesson cancelled. The reserved point is available again.", "success")
+    elif lesson.learner_asked:
+        flash("Request cancelled. The reserved point is available again.", "success")
+    else:
+        flash("Request cancelled. No points were involved.", "success")
     return go_back("lessons.index")

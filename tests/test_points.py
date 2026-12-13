@@ -164,7 +164,7 @@ def test_future_lesson_cannot_be_confirmed(app, authenticated_client, people):
     teacher = signed_in_client(app, "points-teacher")
     lesson_id = scheduled_lesson(app, authenticated_client, teacher, people)
     response = post_form(authenticated_client, f"/lessons/{lesson_id}/confirm")
-    assert response.status_code == 400
+    assert response.status_code == 302
     assert balances(app, people)["learner"] == (3, 1, 2)
     with app.app_context():
         assert db.session.get(Lesson, lesson_id).learner_confirmed_at is None
@@ -184,7 +184,7 @@ def test_either_person_can_cancel_once_and_release_the_point(
         "learner": (3, 0, 3), "teacher": (3, 0, 3), "outsider": (3, 0, 3)
     }
     assert status_of(app, lesson_id) == "cancelled"
-    assert post_form(client, f"/lessons/{lesson_id}/confirm").status_code == 400
+    assert post_form(client, f"/lessons/{lesson_id}/confirm").status_code == 302
 
 
 def test_pending_confirmation_keeps_reservation_and_prevents_cancellation(
@@ -194,7 +194,7 @@ def test_pending_confirmation_keeps_reservation_and_prevents_cancellation(
     lesson_id = scheduled_lesson(app, authenticated_client, teacher, people, past=True)
     assert post_form(teacher, f"/lessons/{lesson_id}/confirm").status_code == 302
     for client in (authenticated_client, teacher):
-        assert post_form(client, f"/lessons/{lesson_id}/cancel").status_code == 400
+        assert post_form(client, f"/lessons/{lesson_id}/cancel").status_code == 302
     assert balances(app, people)["learner"] == (3, 1, 2)
     assert balances(app, people)["teacher"] == (3, 0, 3)
     assert status_of(app, lesson_id) == "scheduled"
@@ -235,7 +235,7 @@ def test_accepting_offers_cannot_reserve_more_than_available_points(
     with app.app_context():
         first, second = [lesson.id for lesson in Lesson.query.order_by(Lesson.id)]
     assert post_form(authenticated_client, f"/lessons/{first}/accept").status_code == 302
-    assert post_form(authenticated_client, f"/lessons/{second}/accept").status_code == 400
+    assert post_form(authenticated_client, f"/lessons/{second}/accept").status_code == 302
     assert balances(app, people)["learner"] == (1, 1, 0)
     assert status_of(app, second) == "requested"
 

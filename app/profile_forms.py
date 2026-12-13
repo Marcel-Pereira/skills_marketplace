@@ -1,5 +1,6 @@
 """Profile choices, validation and public card details."""
 from datetime import date, datetime
+from importlib import resources
 from zoneinfo import ZoneInfo, available_timezones
 
 import pycountry
@@ -14,8 +15,15 @@ COUNTRY_OPTIONS = sorted(
 )
 COUNTRY_CODES = {code for code, name in COUNTRY_OPTIONS}
 # "localtime" means the server's timezone, so don't offer it as a user option.
-TIMEZONE_OPTIONS = sorted(available_timezones() - {"localtime"})
-TIMEZONE_NAMES = set(TIMEZONE_OPTIONS)
+# Every name Python knows is accepted, including old aliases like America/Buenos_Aires.
+TIMEZONE_NAMES = set(available_timezones() - {"localtime"})
+# The menu only offers the official list (zone.tab, shipped with tzdata), so each place
+# appears once, e.g. America/Argentina/Buenos_Aires without its old alias.
+TIMEZONE_OPTIONS = sorted(
+    {line.split("\t")[2] for line in
+     resources.files("tzdata.zoneinfo").joinpath("zone.tab").read_text().splitlines()
+     if line and not line.startswith("#")} | {"UTC"}
+)
 COUNTRY_NAMES = dict(COUNTRY_OPTIONS)
 
 
