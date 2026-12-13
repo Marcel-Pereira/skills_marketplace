@@ -123,7 +123,7 @@ def test_no_selection_shows_all_two_way_matches(authenticated_client, exchange_p
     assert set(page.names) == {
         "python-teacher", "piano-learner", "multi-match", "python-learner",
     }
-    assert page.summaries == ["Teaches", "Wants to learn"]
+    assert page.summaries == ["Can teach", "Wants to learn"]
 
 
 @pytest.mark.parametrize("filters, expected", [
@@ -214,5 +214,5 @@ def test_multiple_selections_are_summarized_without_filter_chips(
 ):
     page = match_page(authenticated_client, teach_skill=["Python", "Spanish"])
 
-    assert page.summaries == ["Teaches (2)", "Wants to learn"]
+    assert page.summaries == ["Can teach (2)", "Wants to learn"]
     assert page.remove_chips == []
