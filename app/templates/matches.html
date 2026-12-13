@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import signed_in_nav, person_header, points_balance, skill_filter %}
+
+{% block title %}Matches{% endblock %}
+{% block page_styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <script src="{{ url_for('static', filename='js/profile-cards.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/skill-filters.js') }}" defer></script>
+{% endblock %}
+{% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
+{% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+  {# Same switch as the dashboard, with Both ways selected #}
+  <div class="page-top">
+    <div class="mode-switch">
+      <a href="{{ url_for('main.dashboard', mode='learner') }}">Learner</a>
+      <a href="{{ url_for('main.dashboard', mode='sharer') }}">Sharer</a>
+      <a href="{{ url_for('main.matches') }}" class="active">Both ways</a>
+    </div>
+    {{ points_balance(current_user) }}
+  </div>
+
+  <h1>Find someone to learn from and teach</h1>
+
+  <div class="filter-row">
+    <span class="muted">Filter:</span>
+    <form method="get" class="skill-filter">
+      {{ skill_filter('teach_skill', picked_teaching, teaching_groups,
+                      filter_open=teaching_open, open_name='teach_open',
+                      label='Can teach') }}
+      {{ skill_filter('learn_skill', picked_learning, learning_groups,
+                      filter_open=learning_open, open_name='learn_open',
+                      label='Wants to learn') }}
+    </form>
+  </div>
+
+  {% for match in matches %}
+    <div class="card">
+      {{ person_header(match) }}
+
+      <p>Can teach:
+        {% for skill in match.can_teach_me %}
+          <span class="chip match">{{ skill }}</span>
+        {% endfor %}
+      </p>
+
+      <p>Wants to learn:
+        {% for skill in match.wants_from_me %}
+          <span class="chip match">{{ skill }}</span>
+        {% endfor %}
+      </p>
+    </div>
+  {% else %}
+    <p class="muted">
+      {% if picked_teaching or picked_learning %}
+      No two-way matches for these skills. Try other skills or clear the selections in each filter.
+      {% else %}
+      No two-way matches yet. Try adding more skills to your
+      <a href="{{ url_for('main.profile', tab='skills') }}">profile</a>.
+      {% endif %}
+    </p>
+  {% endfor %}
+</div>
+{% endblock %}
