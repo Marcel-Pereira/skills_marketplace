@@ -1,7 +1,7 @@
 """Fixes for problems found while testing the app in a browser with demo data."""
 from app import db
-from app.models import Listing
-from tests.lesson_helpers import post_form, requested_lesson, scheduled_lesson, signed_in_client
+from app.models import Lesson, Listing
+from tests.lesson_helpers import offer, post_form, requested_lesson, scheduled_lesson, signed_in_client
 
 
 def test_signed_in_pages_are_not_cached(authenticated_client):
@@ -33,10 +33,22 @@ def test_my_profile_with_a_skill_i_dont_have_shows_nobody(app, authenticated_cli
     assert "points-outsider" not in page
 
 
-def test_declining_a_request_says_no_points_were_involved(app, authenticated_client, people):
+def test_declining_a_learners_request_says_the_point_is_free_again(app, authenticated_client, people):
+    # The learner's own request reserved their point when sent, so declining frees it.
     lesson_id = requested_lesson(app, authenticated_client, people)
     teacher = signed_in_client(app, "points-teacher")
     page = post_form(teacher, f"/lessons/{lesson_id}/cancel", follow_redirects=True).get_data(as_text=True)
+    assert "Request cancelled. The reserved point is available again." in page
+
+
+def test_declining_a_teachers_offer_says_no_points_were_involved(app, authenticated_client, people):
+    # An offer reserves nothing until the learner accepts it.
+    teacher = signed_in_client(app, "points-teacher")
+    assert offer(teacher, people).status_code == 302
+    with app.app_context():
+        lesson_id = Lesson.query.one().id
+    page = post_form(authenticated_client, f"/lessons/{lesson_id}/cancel",
+                     follow_redirects=True).get_data(as_text=True)
     assert "Request cancelled. No points were involved." in page
 
 

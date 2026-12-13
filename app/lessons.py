@@ -2,10 +2,12 @@
 
 How a lesson moves through its statuses (see the Lesson model for the full description):
 
-1. Either person sends a *request*: a skill, a time, and who teaches. Nothing is
-   reserved yet.                                                     -> ``requested``
-2. The other person *accepts*. The learner's point is reserved.      -> ``scheduled``
-   (or *declines*, or the sender *withdraws*: nothing was reserved.)  -> ``cancelled``
+1. Either person sends a *request*: a skill, a time, and who teaches.   -> ``requested``
+   The learner's point is reserved when the learner commits:
+   - the learner asks to learn: reserved right away, when the request is sent;
+   - the teacher offers to teach: reserved when the learner accepts.
+2. The other person *accepts* (a teacher's offer reserves the point now) -> ``scheduled``
+   (or *declines*, or the sender *withdraws*: a reserved point is released) -> ``cancelled``
 3. After the lesson time, each person says whether the lesson happened. When both
    confirm, one point moves from the learner to the teacher.        -> ``completed``
    Until someone confirms, either person can still cancel and the reserved point is
@@ -22,6 +24,7 @@ rules and raise ValueError with a readable message when a rule is broken. The ro
 the bottom of the file only read the form, call these functions and show the result.
 """
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from uuid import UUID, uuid4
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -32,6 +35,7 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from app import db
 from app.models import Lesson, Listing, Skill, User
+from app.profile_forms import TIMEZONE_NAMES
 from app.security import require_form_token
 
 lessons = Blueprint("lessons", __name__, url_prefix="/lessons")
@@ -96,7 +100,9 @@ def request_lesson(requester_id, other_id, role, skill_id, scheduled_at, booking
 
     ``role`` says what the requester wants: LEARN (learn from the other person) or TEACH
     (teach the other person). The learner and teacher of the lesson follow from it.
-    The lesson starts as ``requested``; no points are reserved until it is accepted.
+    The lesson starts as ``requested``. When the learner sends it, one of their points is
+    reserved now (in the same transaction); a teacher's offer reserves nothing until the
+    learner accepts it.
     Sending the same ``booking_key`` again returns the lesson saved the first time.
     """
     booking_key = str(UUID(booking_key))
@@ -126,10 +132,6 @@ def request_lesson(requester_id, other_id, role, skill_id, scheduled_at, booking
     ).first()
     if offered is None:
         raise ValueError("Choose a skill the teacher currently teaches.")
-    # A learner with no free point could never have the request accepted, so say so now.
-    # (The real reservation happens, atomically, when the request is accepted.)
-    if role == LEARN and learner.available_points < 1:
-        raise ValueError("You need one available point to ask for a lesson.")
     # The same two people can't have two open lessons at the same time (whatever the skill).
     same_time = Lesson.query.filter(
         or_(
@@ -143,6 +145,14 @@ def request_lesson(requester_id, other_id, role, skill_id, scheduled_at, booking
         raise ValueError("You already have a lesson with this person at that time. Pick another time.")
 
     try:
+        if role == LEARN:
+            # The learner commits by asking: reserve the point now, only if one is free.
+            reservation = db.session.execute(
+                update(User).where(User.id == learner_id, User.points > User.reserved_points)
+                .values(reserved_points=User.reserved_points + 1)
+            )
+            if reservation.rowcount != 1:
+                raise ValueError("You need one available point to ask for a lesson.")
         lesson = Lesson(
             learner_id=learner_id, teacher_id=teacher_id, skill_id=skill_id,
             requested_by_id=requester_id, scheduled_at=scheduled_at,
@@ -166,11 +176,13 @@ def request_lesson(requester_id, other_id, role, skill_id, scheduled_at, booking
 
 
 def accept_lesson(lesson_id, user_id):
-    """Accept a request: the lesson becomes ``scheduled`` and the learner's point is reserved.
+    """Accept a request: the lesson becomes ``scheduled``.
 
     Only the person who *received* the request can accept it, and only while its time is
-    still in the future. The status change and the reservation are one transaction: if the
-    learner has no available point, nothing is changed and the request stays open.
+    still in the future. When the teacher offered the lesson, accepting is the learner's
+    commitment, so their point is reserved now, in the same transaction: with no available
+    point nothing changes and the request stays open. A learner's own request already
+    reserved its point when it was sent.
     Accepting an already accepted lesson (a double click) changes nothing.
     """
     lesson = lesson_for_user(lesson_id, user_id)
@@ -183,14 +195,15 @@ def accept_lesson(lesson_id, user_id):
             ).values(status="scheduled", accepted_at=now)
         )
         if acceptance.rowcount == 1:
-            reservation = db.session.execute(
-                update(User).where(User.id == lesson.learner_id, User.points > User.reserved_points)
-                .values(reserved_points=User.reserved_points + 1)
-            )
-            if reservation.rowcount != 1:
-                raise ValueError(
-                    "The learner needs one available point before this lesson can be accepted."
+            if not lesson.learner_asked:
+                reservation = db.session.execute(
+                    update(User).where(User.id == lesson.learner_id, User.points > User.reserved_points)
+                    .values(reserved_points=User.reserved_points + 1)
                 )
+                if reservation.rowcount != 1:
+                    raise ValueError(
+                        "You need one available point before you can accept this lesson."
+                    )
             db.session.commit()
             return lesson
 
@@ -261,11 +274,22 @@ def confirm_lesson(lesson_id, user_id):
         raise
 
 
+def release_point(lesson):
+    """Give the learner's reserved point back (part of the caller's transaction)."""
+    release = db.session.execute(
+        update(User).where(User.id == lesson.learner_id, User.reserved_points >= 1)
+        .values(reserved_points=User.reserved_points - 1)
+    )
+    if release.rowcount != 1:
+        raise ValueError("The reserved point could not be released. Please try again.")
+
+
 def cancel_lesson(lesson_id, user_id):
     """Decline, withdraw or cancel a lesson. Either person in the lesson can do it.
 
     - A ``requested`` lesson ends as ``cancelled``. The person who received it is
-      declining, the person who sent it is withdrawing. No point was reserved.
+      declining, the person who sent it is withdrawing. If the learner sent it, the point
+      it reserved is released.
     - A ``scheduled`` lesson can be cancelled until one person has confirmed it. The
       reserved point becomes available to the learner again.
     - Once one person has confirmed, cancelling is refused: the point stays reserved
@@ -281,6 +305,8 @@ def cancel_lesson(lesson_id, user_id):
             update(Lesson).where(Lesson.id == lesson_id, Lesson.status == "requested")
             .values(status="cancelled")
         )
+        if declined.rowcount == 1 and lesson.learner_asked:
+            release_point(lesson)  # the learner's request had reserved it
         if declined.rowcount != 1:
             cancellation = db.session.execute(
                 update(Lesson).where(
@@ -289,12 +315,7 @@ def cancel_lesson(lesson_id, user_id):
                 ).values(status="cancelled")
             )
             if cancellation.rowcount == 1:
-                release = db.session.execute(
-                    update(User).where(User.id == lesson.learner_id, User.reserved_points >= 1)
-                    .values(reserved_points=User.reserved_points - 1)
-                )
-                if release.rowcount != 1:
-                    raise ValueError("The reserved point could not be released. Please try again.")
+                release_point(lesson)
             else:
                 lesson = db.session.get(Lesson, lesson_id, populate_existing=True)
                 if lesson.status == "scheduled":
@@ -336,6 +357,46 @@ def lesson_prompts(user_id, other_id):
     requests = [lesson for lesson in open_lessons if lesson.awaits_answer_from(user_id)]
     confirmations = [lesson for lesson in open_lessons if lesson.awaits_confirmation_from(user_id)]
     return requests, confirmations
+
+
+def lesson_events(user_id, other_id):
+    """Every lesson step between these two people, for the chat: who asked, who accepted,
+    who confirmed first, and when it was completed. Returns a list of ``(time, step, lesson)``
+    with step one of "requested", "accepted", "confirmed" or "completed". Cancelled lessons keep their "requested" line,
+    which then says it was cancelled (there is no cancel time saved).
+    """
+    between_them = or_(
+        and_(Lesson.teacher_id == user_id, Lesson.learner_id == other_id),
+        and_(Lesson.teacher_id == other_id, Lesson.learner_id == user_id),
+    )
+    events = []
+    for lesson in Lesson.query.filter(between_them).options(selectinload(Lesson.skill)).all():
+        for step, time in (("requested", lesson.created_at), ("accepted", lesson.accepted_at),
+                           ("completed", lesson.completed_at)):
+            if time is not None:
+                events.append((time.replace(tzinfo=None), step, lesson))
+        # While only one person has confirmed, show that confirmation (once both have,
+        # the "completed" line says it all).
+        if lesson.status == "scheduled":
+            first = lesson.teacher_confirmed_at or lesson.learner_confirmed_at
+            if first is not None:
+                events.append((first.replace(tzinfo=None), "confirmed", lesson))
+    return events
+
+
+def lesson_only_chats(user_id, skip_ids):
+    """People I have lessons with but no messages yet (``skip_ids`` are already in my inbox).
+
+    Returns ``(other_user, newest_lesson)`` pairs, newest lesson first, so a lesson request
+    shows up in Messages even before anyone writes.
+    """
+    mine = Lesson.query.filter(or_(Lesson.teacher_id == user_id, Lesson.learner_id == user_id))
+    chats = {}
+    for lesson in mine.options(selectinload(Lesson.skill)).order_by(Lesson.created_at.desc()):
+        other = lesson.learner if lesson.teacher_id == user_id else lesson.teacher
+        if other.id not in skip_ids and other.id not in chats:
+            chats[other.id] = (other, lesson)
+    return list(chats.values())
 
 
 # --- Pages ---
@@ -403,12 +464,17 @@ def new_request(other_id):
 
     values = request.form
     booking_key = values.get("booking_key") or str(uuid4())
+    my_zone = current_user.timezone if current_user.timezone in TIMEZONE_NAMES else "UTC"
+    their_zone = other.timezone if other.timezone in TIMEZONE_NAMES else None
     status = 200
     if request.method == "POST":
         try:
             role, _, raw_skill_id = values.get("option", "").partition(":")
             skill_id = int(raw_skill_id)
             scheduled_at = datetime.strptime(values.get("scheduled_at", ""), "%Y-%m-%dT%H:%M")
+            # The time is typed in my own timezone (UTC if I haven't set one); request_lesson
+            # turns a time with a timezone into UTC before saving it.
+            scheduled_at = scheduled_at.replace(tzinfo=ZoneInfo(my_zone))
             booking_key = str(UUID(values.get("booking_key", "")))
         except ValueError:
             flash("Choose a skill and a valid lesson time, then try again.", "error")
@@ -416,20 +482,32 @@ def new_request(other_id):
             status = 400
         else:
             try:
-                request_lesson(current_user.id, other_id, role, skill_id, scheduled_at, booking_key)
+                lesson = request_lesson(
+                    current_user.id, other_id, role, skill_id, scheduled_at, booking_key
+                )
             except ValueError as error:
                 flash(str(error), "error")
                 status = 400
             else:
-                flash(
-                    f"Your request was sent to {other.username}. "
-                    "They can accept or decline it in your chat.", "success",
-                )
+                if lesson.status == "requested":
+                    flash(
+                        f"Your request was sent to {other.username}. "
+                        "They can accept or decline it in your chat.", "success",
+                    )
+                else:
+                    # Retrying an old form returns its saved lesson, which may have moved on.
+                    state_message = {
+                        "scheduled": "This lesson has already been accepted.",
+                        "completed": "This lesson is already completed.",
+                        "cancelled": "This lesson was cancelled.",
+                    }[lesson.status]
+                    flash(f"{state_message} No new request was sent.", "info")
                 return redirect(url_for("lessons.index"))
     return render_template(
         "request_lesson.html", other=other, learn_skills=learn_skills,
         teach_skills=teach_skills, values=values, booking_key=booking_key,
-        min_time=now_utc().strftime("%Y-%m-%dT%H:%M"),
+        min_time=datetime.now(ZoneInfo(my_zone)).strftime("%Y-%m-%dT%H:%M"),
+        my_zone=my_zone, their_zone=their_zone,
     ), status
 
 
@@ -471,9 +549,11 @@ def cancel(lesson_id):
     except ValueError as error:
         flash(str(error), "error")
         return go_back("lessons.index")  # a redirect, so refreshing doesn't send the form again
-    # Only an accepted lesson had a reserved point; a declined or withdrawn request had none.
+    # A point was reserved if the lesson was accepted, or if the learner sent the request.
     if lesson.accepted_at:
         flash("Lesson cancelled. The reserved point is available again.", "success")
+    elif lesson.learner_asked:
+        flash("Request cancelled. The reserved point is available again.", "success")
     else:
         flash("Request cancelled. No points were involved.", "success")
     return go_back("lessons.index")

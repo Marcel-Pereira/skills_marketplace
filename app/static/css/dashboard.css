@@ -1,6 +1,13 @@
 /* Dashboard filtering controls and match results. */
 .dashboard .page-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .dashboard .points-balance { color: #555; overflow-wrap: anywhere; }
+/* Card with the points rules, shown when hovering the points */
+.dashboard .points-corner { position: relative; }
+.dashboard .points-popup { display: none; position: absolute; right: 0; top: 100%; z-index: 2; width: max-content; margin-top: 6px; padding: 12px 14px;
+                           border: 1px solid #ddd; border-radius: 8px; background: #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); }
+.dashboard .points-corner:hover .points-popup, .dashboard .points-corner:focus-within .points-popup { display: block; }
+.dashboard .points-popup p { margin: 0; color: #555; font-size: 0.9em; }
+.dashboard .points-popup p + p { margin-top: 4px; }
 .dashboard .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 24px 0; }
 .dashboard .filter { position: relative; }
 .dashboard .skill-filter { display: contents; }

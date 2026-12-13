@@ -6,7 +6,7 @@ PYTHON := .venv/bin/python
 BOOTSTRAP_PYTHON := python3
 endif
 
-.PHONY: dev setup seed test
+.PHONY: dev setup seed seed-demo test
 
 dev:
 	"$(PYTHON)" run.py
@@ -17,6 +17,9 @@ setup:
 
 seed:
 	"$(PYTHON)" -m flask --app app seed
+
+seed-demo:
+	"$(PYTHON)" -m flask --app app seed-demo
 
 test:
 	"$(PYTHON)" -m pytest

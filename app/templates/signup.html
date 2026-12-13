@@ -34,6 +34,9 @@
         <input id="security_answer" name="security_answer" type="password" autocomplete="off" maxlength="255" required>
       </label>
       <button type="submit">Create account</button>
+      {# Filled in by the browser, so a new account gets local times without visiting Profile #}
+      <input type="hidden" name="browser_timezone" id="browser-timezone">
+      <script>document.getElementById("browser-timezone").value = Intl.DateTimeFormat().resolvedOptions().timeZone;</script>
     </form>
     <p class="auth-switch">Already have an account? <a href="{{ url_for('main.login') }}">Login</a></p>
   </div>
