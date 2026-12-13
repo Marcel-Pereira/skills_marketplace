@@ -24,6 +24,38 @@
   <label class="chip"><input type="checkbox" name="{{ name }}" value="{{ skill.name }}" {% if skill.name in picker.selected %}checked{% endif %}>{{ skill.name }}</label>
 {% endmacro %}
 
+{# Shared browsing filter. Groups contain category names and (skill, people count) pairs.
+   Give each dropdown unique field names when several share the same form.
+   skill-filters.js keeps search and open state scoped to each dropdown. #}
+{% macro skill_filter(name, picked, groups, filter_open=False, open_name='open',
+                     label='By Skill', empty_message='No skills available.') %}
+  {% set search_id = name ~ '-filter-search' %}
+  {% set empty_id = name ~ '-search-empty' %}
+  <input type="hidden" name="{{ open_name }}" value="{{ '1' if filter_open else '0' }}">
+  <details class="filter" data-skill-filter data-open-name="{{ open_name }}" {% if filter_open %}open{% endif %}>
+    <summary>{{ label }}{% if picked %} ({{ picked|length }}){% endif %}</summary>
+    <div class="dropdown">
+      {# Searching changes visible options only; Enter must not activate a Remove chip. #}
+      <input type="search" id="{{ search_id }}"
+             class="skill-filter-search" placeholder="Search skills..."
+             autocomplete="off">
+      <p id="{{ empty_id }}" class="muted skill-search-empty" hidden>No skills found.</p>
+      {% for category_name, options in groups %}
+        <div class="skill-search-group">
+          <strong class="category-title">{{ category_name }}</strong>
+          {% for skill, count in options %}
+            <label>
+              <input type="checkbox" name="{{ name }}" value="{{ skill }}" {% if skill in picked %}checked{% endif %}>
+              {{ skill }} <span class="skill-count">{{ '99+' if count > 99 else count }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      {% endfor %}
+      {% if not groups %}<p class="muted">{{ empty_message }}</p>{% endif %}
+    </div>
+  </details>
+{% endmacro %}
+
 {# Available points on the dashboard, linked to the full lesson balance.
    Hovering (or tabbing to) the points shows how points work. #}
 {% macro points_balance(user) %}

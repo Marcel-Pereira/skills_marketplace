@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import signed_in_nav, points_balance, person_header %}
+{% from "_macros.html" import signed_in_nav, points_balance, person_header, skill_filter %}
 {% block title %}Dashboard{% endblock %}
 {% block page_styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
   <script src="{{ url_for('static', filename='js/profile-cards.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/skill-filters.js') }}" defer></script>
 {% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
 {% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
@@ -46,45 +47,13 @@
     </a>
 
     {# By Skill: allow several skills to be selected together. Ticking a box submits the form
-       right away (onchange), so there is no Apply button. The form is display: contents, so the
+       right away, so there is no Apply button. The form is display: contents, so the
        toggle, the picked-skill chips and "Clear all" sit in the same row as the other filters. #}
-    <form method="get" class="skill-filter" onchange="this.submit()">
+    <form method="get" class="skill-filter">
       <input type="hidden" name="mode" value="{{ mode }}">
       <input type="hidden" name="filter" value="{{ filter_mode }}">  {# keep Everyone / My Profile #}
-      {# Keep the dropdown's open/closed state after submission. #}
-      <input type="hidden" name="open" value="{{ '1' if filter_open else '0' }}">
-
-      <details class="filter" {% if filter_open %}open{% endif %}>
-        <summary>By Skill{% if picked %} ({{ picked|length }}){% endif %}</summary>
-
-        <div class="dropdown">
-          {# Enter would submit the form through the first "remove skill" chip and drop a picked skill #}
-          <input type="search" id="skill-filter-search" onchange="event.stopPropagation()"
-                 onkeydown="if (event.key === 'Enter') event.preventDefault()"
-                 placeholder="Search skills..."
-                 aria-label="Search skills"
-                 autocomplete="off">
-          <p id="skill-search-empty" class="muted" hidden>No skills found.</p>
-          {# Available skills and people counts, limited to my skills in My Profile. #}
-          {% for category_name, skills in skill_groups %}
-            <div class="skill-search-group">
-              <strong class="category-title">{{ category_name }}</strong>
-              {% for skill, count in skills %}
-                <label>
-                  <input type="checkbox" name="skill" value="{{ skill }}"
-                         {% if skill in picked %}checked{% endif %}>
-                  {{ skill }} <span class="skill-count">{{ '99+' if count > 99 else count }}</span>
-                </label>
-              {% endfor %}
-            </div>
-          {% else %}
-            {# My Profile: either I have no skills saved, or nobody else has any of mine #}
-            {% if filter_mode != 'profile' %}<p class="muted">No skills available.</p>
-            {% elif not my_skills %}<p class="muted">No skills on your profile yet.</p>
-            {% else %}<p class="muted">No one matches your profile skills yet.</p>{% endif %}
-          {% endfor %}
-        </div>
-      </details>
+      {% set empty_message = 'No skills available.' if filter_mode != 'profile' else ('No skills on your profile yet.' if not my_skills else 'No one matches your profile skills yet.') %}
+      {{ skill_filter('skill', picked, groups=skill_groups, filter_open=filter_open, empty_message=empty_message) }}
 
       {% for skill in picked %}
         <button type="submit" name="remove_skill" value="{{ skill }}" class="chip remove-chip"
@@ -126,55 +95,5 @@
     <p class="muted">No one matches these skills yet. Try others, or add more skills on your <a href="{{ url_for('main.profile') }}">profile</a>.</p>
   {% endfor %}
 
-  <script>
-    const filter = document.querySelector(".filter");
-    const form = filter.closest("form");
-    const openState = form.elements.namedItem("open");
-
-    function rememberFilterState() {
-      openState.value = filter.open ? "1" : "0";
-    }
-
-    filter.addEventListener("toggle", rememberFilterState);
-    form.addEventListener("submit", rememberFilterState);
-    // Capture checkbox changes before the form's onchange handler submits it.
-    form.addEventListener("change", rememberFilterState, true);
-
-    // Search only changes what is visible. Checked skills remain selected.
-    const search = document.getElementById("skill-filter-search");
-    const groups = document.querySelectorAll(".skill-search-group");
-    const empty = document.getElementById("skill-search-empty");
-
-    // Keep Enter in search from submitting the first Remove button.
-    search.addEventListener("keydown", function (event) {
-      if (event.key === "Enter") event.preventDefault();
-    });
-
-    search.addEventListener("input", function () {
-      const query = search.value.trim().toLowerCase();
-      let visibleCount = 0;
-
-      groups.forEach(function (group) {
-        let groupCount = 0;
-        group.querySelectorAll("label").forEach(function (label) {
-          const checkbox = label.querySelector("input[type=checkbox]");
-          const matches = checkbox.value.toLowerCase().includes(query);
-          label.hidden = !matches;
-          label.style.display = matches ? "" : "none";
-          if (matches) groupCount++;
-        });
-        group.hidden = groupCount === 0;
-        group.style.display = groupCount ? "" : "none";
-        visibleCount += groupCount;
-      });
-
-      empty.hidden = visibleCount !== 0;
-    });
-
-    // Keep chip removals in the current state; close when clicking outside the controls.
-    document.addEventListener("click", function (event) {
-      if (!form.contains(event.target)) filter.open = false;
-    });
-  </script>
 </div>
 {% endblock %}
