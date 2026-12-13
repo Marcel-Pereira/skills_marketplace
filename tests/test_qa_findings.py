@@ -84,21 +84,16 @@ def test_refused_accept_redirects_back_with_the_error(app, authenticated_client,
     assert "The other person has to answer it." in response.get_data(as_text=True)
 
 
-def test_both_ways_page_has_points_and_a_skill_filter(app, authenticated_client, people):
+def test_both_ways_page_has_points_and_directional_skill_filters(app, authenticated_client, people):
     # Make the teacher a two-way match: they teach Piano (I want it) and want my Guitar lessons.
     with app.app_context():
         db.session.add(Listing(user_id=people["learner"], skill_id=people["skill"], type="learn"))
         db.session.add(Listing(user_id=people["teacher"], skill_id=people["learner_skill"], type="learn"))
         db.session.commit()
-    page = authenticated_client.get("/matches").get_data(as_text=True)
+    page = authenticated_client.get("/dashboard?mode=both").get_data(as_text=True)
     assert "points available" in page
-    assert "points-teacher" in page and "By Skill" in page  # everyone shows until a skill is picked
-    page = authenticated_client.get("/matches?skill=Piano").get_data(as_text=True)
-    assert "points-teacher" in page and "By Skill (1)" in page
-    page = authenticated_client.get("/matches?skill=Piano&remove_skill=Piano").get_data(as_text=True)
-    assert "By Skill (1)" not in page and "points-teacher" in page
-    page = authenticated_client.get("/matches?skill=Piano&open=1").get_data(as_text=True)
-    assert '<details class="filter" open>' in page  # stays open to pick another skill
+    assert "points-teacher" in page
+    assert "Can teach" in page and "Wants to learn" in page
 
 
 def test_timezone_menu_lists_each_place_once():

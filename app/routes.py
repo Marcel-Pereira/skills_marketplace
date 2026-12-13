@@ -19,6 +19,7 @@ from app.profile_forms import (
     validate_profile_account, validate_profile_details,
 )
 from app.security import require_form_token
+from app.skill_filters import skill_filter_groups
 
 main = Blueprint("main", __name__)
 
@@ -221,8 +222,7 @@ MIN_SKILLS = 3
 
 
 def clean_selection(names):
-    """What a user really picked: catalog skills only, each counted once, in the order sent.
-    Counting once matters because the same skill can be submitted twice by a hand-made request."""
+    """Keep only submitted skill names that exist in the catalog, removing duplicates and preserving order."""
     return list(dict.fromkeys(only_catalog_skills(names)))
 
 
@@ -331,8 +331,22 @@ def dashboard():
     """Find people whose skills match the signed-in user's interests."""
 
     mode = request.args.get("mode", "learner")
-    if mode not in ("learner", "sharer"):
+    if mode not in ("learner", "sharer", "both"):
         mode = "learner"
+
+    if mode == "both":
+        picked_teaching = clean_selection(request.args.getlist("teach_skill"))
+        picked_learning = clean_selection(request.args.getlist("learn_skill"))
+        matches, teaching_groups, learning_groups = get_two_way_matches(
+            current_user, picked_teaching, picked_learning
+        )
+        return render_template(
+            "dashboard.html", mode=mode, matches=matches,
+            picked_teaching=picked_teaching, picked_learning=picked_learning,
+            teaching_groups=teaching_groups, learning_groups=learning_groups,
+            teaching_open=request.args.get("teach_open") == "1",
+            learning_open=request.args.get("learn_open") == "1",
+        )
 
     # Learners look for teachers. Sharers look for learners.
     if mode == "sharer":
@@ -381,25 +395,10 @@ def dashboard():
         Listing.user_id != current_user.id
     ).all()
 
-    # Count distinct people for each skill in the current matching direction.
-    people_per_skill = {}
-    for listing in listings:
-        people_per_skill.setdefault(listing.skill.name, set()).add(listing.user_id)
-
-    # Offer available skills, keeping selected ones visible even at zero people.
-    # My Profile further limits the list to the signed-in user's relevant skills.
-    skill_groups = []
-    for category in get_categories():
-        skills = []
-        for skill in category.skills:
-            if (
-                (skill.name in people_per_skill or skill.name in picked)
-                and (filter_mode != "profile" or skill.name in my_skills)
-            ):
-                count = len(people_per_skill.get(skill.name, []))
-                skills.append((skill.name, count))
-        if skills:
-            skill_groups.append((category.name, skills))
+    skill_groups = skill_filter_groups(
+        get_categories(), listings, picked,
+        my_skills if filter_mode == "profile" else None,
+    )
 
     matches_by_user = {}
 
@@ -458,21 +457,18 @@ def dashboard():
     )
 
 
-# --- Two-way Matches (Issue #44) ---
-
-@main.route("/matches")
-@login_required
-def matches():
-    """Show only people with a skill exchange in both directions."""
-    my_learns = set(get_user_skills(current_user, "learn"))
-    my_teaches = set(get_user_skills(current_user, "teach"))
+def get_two_way_matches(user, picked_teaching, picked_learning):
+    """Return two-way matches and the teaching/learning dropdown options."""
+    my_learns = set(get_user_skills(user, "learn"))
+    my_teaches = set(get_user_skills(user, "teach"))
 
     people = {}
+    listings = []
 
     if my_learns and my_teaches:
         listings = Listing.query.filter(
             Listing.is_active.is_(True),
-            Listing.user_id != current_user.id
+            Listing.user_id != user.id
         ).all()
 
         for listing in listings:
@@ -495,32 +491,52 @@ def matches():
             if listing.type == "learn" and skill in my_teaches:
                 person["wants_from_me"].add(skill)
 
+    # Use the same eligible people for cards and skill options.
     results = []
-    for person in people.values():
+    matching_user_ids = set()
+    for user_id, person in people.items():
         if person["can_teach_me"] and person["wants_from_me"]:
             person["can_teach_me"] = sorted(person["can_teach_me"])
             person["wants_from_me"] = sorted(person["wants_from_me"])
             results.append(person)
+            matching_user_ids.add(user_id)
 
     results.sort(key=lambda person: (
         -(len(person["can_teach_me"]) + len(person["wants_from_me"])),
         person["name"].lower()
     ))
 
-    # By Skill filter, like the dashboard's: the dropdown lists the skills in my two-way
-    # matches. With none picked everyone shows; picking some keeps the people where at
-    # least one picked skill is part of the exchange.
-    match_skills = sorted({skill for person in results
-                           for skill in person["can_teach_me"] + person["wants_from_me"]})
-    removed = request.args.get("remove_skill")
-    picked = [skill for skill in request.args.getlist("skill")
-              if skill in match_skills and skill != removed]
-    if picked:
-        results = [person for person in results
-                   if set(picked) & set(person["can_teach_me"] + person["wants_from_me"])]
+    # Count skills before applying either filter, so selecting one does not hide
+    # options in the other. Only genuine exchanges contribute options or counts.
+    categories = get_categories()
+    teaching_groups = skill_filter_groups(
+        categories,
+        [listing for listing in listings
+         if listing.user_id in matching_user_ids
+         and listing.type == "teach" and listing.skill.name in my_learns],
+        picked_teaching,
+    )
+    learning_groups = skill_filter_groups(
+        categories,
+        [listing for listing in listings
+         if listing.user_id in matching_user_ids
+         and listing.type == "learn" and listing.skill.name in my_teaches],
+        picked_learning,
+    )
 
-    return render_template("matches.html", matches=results, match_skills=match_skills,
-                           picked=picked, filter_open=request.args.get("open") == "1")
+    # Each populated dropdown narrows the results; its selected skills are alternatives.
+    if picked_teaching:
+        results = [
+            person for person in results
+            if set(picked_teaching).intersection(person["can_teach_me"])
+        ]
+    if picked_learning:
+        results = [
+            person for person in results
+            if set(picked_learning).intersection(person["wants_from_me"])
+        ]
+
+    return results, teaching_groups, learning_groups
 
 
 # --- Profile ---

@@ -189,11 +189,11 @@ def test_selected_skills_remain_checked(authenticated_client, catalog):
     assert "By Skill (2)" in page.html
 
 
-def test_search_does_not_submit_the_form(authenticated_client, catalog):
+def test_browsing_pages_load_the_shared_dropdown_behavior(authenticated_client, catalog):
     page = authenticated_client.get("/dashboard").get_data(as_text=True)
-    assert 'onchange="this.submit()"' in page
-    assert 'id="skill-filter-search" onchange="event.stopPropagation()"' in page
-    assert 'search.addEventListener("input"' in page
+    matches_page = authenticated_client.get("/dashboard?mode=both").get_data(as_text=True)
+    for html in (page, matches_page):
+        assert 'src="/static/js/skill-filters.js"' in html
 
 
 def test_search_keeps_selected_chips(authenticated_client, catalog):
@@ -246,8 +246,3 @@ def test_removing_a_skill_preserves_explicit_dropdown_state(
     assert page.chips == remaining
     assert page.open is expected_open
     assert page.hidden["open"] == ("1" if expected_open else "0")
-
-
-def test_enter_in_search_does_not_submit_the_form(authenticated_client, catalog):
-    page = authenticated_client.get("/dashboard?filter=default&skill=Python").data.decode()
-    assert "if (event.key === 'Enter') event.preventDefault()" in page

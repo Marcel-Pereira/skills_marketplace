@@ -686,7 +686,7 @@ def test_skill_filter_applies_instantly_and_shows_picked_skills_as_chips(authent
         "/dashboard?mode=learner&filter=skill&skill=Spanish"
     ).data.decode()
 
-    assert 'onchange="this.submit()"' in page
+    assert 'src="/static/js/skill-filters.js"' in page
     assert ">Apply<" not in page
     assert 'class="chip remove-chip"' in page and 'value="Spanish"' in page
 
