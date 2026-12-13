@@ -45,11 +45,9 @@ document.querySelectorAll("form.skill-filter").forEach(function (form) {
             const checkbox = label.querySelector("input[type=checkbox]");
             const matches = checkbox.value.toLowerCase().includes(query);
             label.hidden = !matches;
-            label.style.display = matches ? "" : "none";
             if (matches) groupCount++;
           });
           group.hidden = groupCount === 0;
-          group.style.display = groupCount ? "" : "none";
           visibleCount += groupCount;
         });
 

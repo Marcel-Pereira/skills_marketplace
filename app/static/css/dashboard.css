@@ -24,6 +24,7 @@
 .dashboard .skill-filter-search { position: sticky; top: 12px; z-index: 1; display: block; width: 100%; box-sizing: border-box;
                                  margin: 12px 0 4px; background: #fff; box-shadow: 0 0 0 12px #fff; }
 .dashboard .dropdown label { display: flex; align-items: center; gap: 10px; padding: 8px 6px; cursor: pointer; }
+.dashboard .dropdown [hidden] { display: none; }
 .dashboard .dropdown input[type="checkbox"] { width: 18px; height: 18px; margin: 0; padding: 0; accent-color: #222; }
 .dashboard .dropdown .category-title { display: block; margin: 14px 6px 2px; font-size: 0.9em; font-weight: 600; color: #555; }
 .dashboard .dropdown .skill-count { margin-left: auto; color: #777; font-size: 0.85em; }
