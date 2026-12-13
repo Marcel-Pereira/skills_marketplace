@@ -1,6 +1,4 @@
-"""Tests for the Both ways dashboard mode and legacy Matches links."""
-
-from urllib.parse import parse_qs, urlencode, urlsplit
+"""Tests for the Both ways dashboard mode."""
 
 import pytest
 
@@ -69,10 +67,9 @@ def matching_people(app, catalog, user_id):
         db.session.commit()
 
 
-@pytest.mark.parametrize("path", ["/dashboard?mode=both", "/matches"])
-def test_matches_requires_login(client, path):
-    """Both the dashboard mode and legacy link require sign-in."""
-    response = client.get(path)
+def test_matches_requires_login(client):
+    """The Both ways dashboard mode requires sign-in."""
+    response = client.get("/dashboard?mode=both")
 
     assert response.status_code == 302
     assert "/login" in response.headers["Location"]
@@ -170,28 +167,6 @@ def test_matches_connect_link(
     response = authenticated_client.get("/dashboard?mode=both")
 
     assert b'href="/chat/mutual-match"' in response.data
-
-
-@pytest.mark.parametrize("filters", [
-    [],
-    [
-        ("teach_skill", "Python"), ("teach_skill", "Spanish"),
-        ("teach_skill", "Python"), ("learn_skill", "Arabic"),
-        ("learn_skill", "Guitar"), ("teach_open", "1"), ("learn_open", "0"),
-        ("mode", "sharer"), ("mode", "learner"),
-    ],
-])
-def test_legacy_matches_link_redirects_without_losing_filter_values(
-    authenticated_client, filters
-):
-    response = authenticated_client.get("/matches?" + urlencode(filters))
-
-    assert response.status_code == 302
-    destination = urlsplit(response.headers["Location"])
-    expected = parse_qs(urlencode(filters))
-    expected["mode"] = ["both"]
-    assert destination.path == "/dashboard"
-    assert parse_qs(destination.query) == expected
 
 
 def test_unknown_dashboard_mode_falls_back_to_learner(authenticated_client):

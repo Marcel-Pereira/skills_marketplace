@@ -1,5 +1,4 @@
 from datetime import date
-from urllib.parse import urlencode
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
@@ -458,8 +457,6 @@ def dashboard():
     )
 
 
-# --- Two-way Matches (Issue #44) ---
-
 def get_two_way_matches(user, picked_teaching, picked_learning):
     """Return two-way matches and the teaching/learning dropdown options."""
     my_learns = set(get_user_skills(user, "learn"))
@@ -540,15 +537,6 @@ def get_two_way_matches(user, picked_teaching, picked_learning):
         ]
 
     return results, teaching_groups, learning_groups
-
-
-@main.route("/matches")
-@login_required
-def matches():
-    """Keep older Both ways links working after moving it to the dashboard."""
-    params = request.args.to_dict(flat=False)
-    params["mode"] = ["both"]
-    return redirect(f"{url_for('main.dashboard')}?{urlencode(params, doseq=True)}")
 
 
 # --- Profile ---
