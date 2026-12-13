@@ -34,7 +34,7 @@ function skillSearch(filter) {
       visibleCount += groupCount;
     });
 
-    empty.hidden = visibleCount !== 0 || groups.length === 0;;
+    empty.hidden = visibleCount !== 0 || groups.length === 0
   });
 }
 
