@@ -38,7 +38,6 @@ def create_app(test_config=None):
     from app.commands import upgrade_db_command
     app.cli.add_command(upgrade_db_command)
 
-    from app import models
     from app.seed import seed_reference_data
 
     # Run with 'flask --app app seed' to load the fixed skill catalog.
@@ -69,7 +68,6 @@ def create_app(test_config=None):
         db.create_all()
 
     from flask import render_template, request
-    from flask_login import current_user
 
     # Signed-in pages show private data (points, lessons, messages). Telling the browser not
     # to keep a copy means Back after signing out can't show them again.

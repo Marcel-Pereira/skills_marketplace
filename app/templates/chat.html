@@ -5,7 +5,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/messaging.css') }}">
 {% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
-{% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
+{% block nav_links %}{{ signed_in_nav() }}{% endblock %}
 {% block content %}
 <div class="chat-page">
   {# Lesson requests and "did it happen?" questions stay pinned at the top while I scroll #}
@@ -35,8 +35,6 @@
         {# A lesson step, shown in the middle for both people, with a link to the lesson #}
         {% set lesson = item %}
         {% set i_teach = lesson.teacher_id == current_user.id %}
-        {# For a "confirmed" step: whether I am the one who confirmed #}
-        {% set item_by_me = (lesson.teacher_confirmed_at if i_teach else lesson.learner_confirmed_at) is not none %}
         <p class="lesson-event">
           {% if kind == 'requested' %}
             {{ 'You' if lesson.requested_by_id == current_user.id else name }}
@@ -48,6 +46,8 @@
             accepted the {{ lesson.skill.name }} lesson on {{ lesson.scheduled_at | local('%a %d %b, %H:%M') }}.
             {% if lesson.status == 'cancelled' %}Cancelled.{% endif %}
           {% elif kind == 'confirmed' %}
+            {# For a "confirmed" step: whether I am the one who confirmed #}
+            {% set item_by_me = (lesson.teacher_confirmed_at if i_teach else lesson.learner_confirmed_at) is not none %}
             {{ 'You' if item_by_me else name }} confirmed the {{ lesson.skill.name }} lesson happened.
             Waiting for {{ name if item_by_me else 'you' }}.
           {% else %}

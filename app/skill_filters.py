@@ -1,5 +1,7 @@
 """Skill dropdown options shared by one-way and two-way matching pages."""
 
+from collections import defaultdict
+
 
 def skill_filter_groups(categories, listings, selected, allowed_skills=None):
     """Group available skills and distinct-person counts for a dropdown.
@@ -7,9 +9,9 @@ def skill_filter_groups(categories, listings, selected, allowed_skills=None):
     Keep selected skills available even when their last listing disappears, so
     people can still deselect them. My Profile can limit options to saved skills.
     """
-    people_per_skill = {}
+    people_per_skill = defaultdict(set)
     for listing in listings:
-        people_per_skill.setdefault(listing.skill.name, set()).add(listing.user_id)
+        people_per_skill[listing.skill.name].add(listing.user_id)
 
     groups = []
     for category in categories:
