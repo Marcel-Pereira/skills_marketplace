@@ -1,4 +1,4 @@
-// Shared by the browsing pages, each with one filter form.
+// Shared by dashboard modes, each with one filter form.
 const form = document.querySelector("form.skill-filter");
 const filters = form.querySelectorAll("details[data-skill-filter]");
 

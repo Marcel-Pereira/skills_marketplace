@@ -1,4 +1,4 @@
-// Shared by dashboard.html and matches.html to keep bio behavior in one place.
+// Shared by dashboard modes to keep bio behavior in one place.
 document.querySelectorAll(".person-bio").forEach(function (bio) {
   const text = bio.querySelector(".bio-text");
   const label = bio.querySelector(".bio-toggle-label");

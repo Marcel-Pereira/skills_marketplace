@@ -22,6 +22,9 @@ class MatchPage(HTMLParser):
         self.hidden = {}
         self.summaries = []
         self.remove_chips = []
+        self.active_links = []
+        self.current_links = []
+        self.link = None
         self.heading = None
         self.summary = None
         self.option = None
@@ -50,11 +53,15 @@ class MatchPage(HTMLParser):
             self.count_text = []
         elif tag == "button" and "remove-chip" in classes:
             self.remove_chips.append(attrs)
+        elif tag == "a":
+            self.link = {"href": attrs.get("href"), "classes": classes, "text": []}
 
     def handle_data(self, data):
         for target in (self.heading, self.summary, self.count_text):
             if target is not None:
                 target.append(data)
+        if self.link is not None:
+            self.link["text"].append(data)
 
     def handle_endtag(self, tag):
         if tag == "h3" and self.heading is not None:
@@ -68,6 +75,14 @@ class MatchPage(HTMLParser):
             self.count_text = None
         elif tag == "label":
             self.option = None
+        elif tag == "a" and self.link is not None:
+            text = "".join(self.link["text"]).strip()
+            link = (text, self.link["href"])
+            if "active" in self.link["classes"]:
+                self.active_links.append(link)
+            if "current" in self.link["classes"]:
+                self.current_links.append(link)
+            self.link = None
 
 
 @pytest.fixture
@@ -114,7 +129,7 @@ def exchange_people(app, catalog, user_id):
 
 
 def match_page(client, **filters):
-    return MatchPage(client.get("/matches?" + urlencode(filters, doseq=True)))
+    return MatchPage(client.get("/dashboard?mode=both&" + urlencode(filters, doseq=True)))
 
 
 def test_no_selection_shows_all_two_way_matches(authenticated_client, exchange_people):
@@ -123,7 +138,19 @@ def test_no_selection_shows_all_two_way_matches(authenticated_client, exchange_p
     assert set(page.names) == {
         "python-teacher", "piano-learner", "multi-match", "python-learner",
     }
-    assert page.summaries == ["Can teach", "Wants to learn"]
+    assert page.summaries == ["Teaches", "Wants to learn"]
+
+
+def test_both_ways_mode_is_selected_and_retained_on_filter_submission(
+    authenticated_client, exchange_people
+):
+    page = match_page(authenticated_client)
+
+    assert page.active_links == [("Both ways", "/dashboard?mode=both")]
+    assert page.current_links == [("Dashboard", "/dashboard")]
+    assert page.hidden["mode"] == "both"
+    assert "filter" not in page.hidden
+    assert "skill" not in page.checked
 
 
 @pytest.mark.parametrize("filters, expected", [
@@ -214,5 +241,5 @@ def test_multiple_selections_are_summarized_without_filter_chips(
 ):
     page = match_page(authenticated_client, teach_skill=["Python", "Spanish"])
 
-    assert page.summaries == ["Can teach (2)", "Wants to learn"]
+    assert page.summaries == ["Teaches (2)", "Wants to learn"]
     assert page.remove_chips == []

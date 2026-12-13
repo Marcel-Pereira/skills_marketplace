@@ -1,0 +1,40 @@
+<div class="filter-row">
+  <span class="muted">Filter:</span>
+  <form method="get" class="skill-filter">
+    <input type="hidden" name="mode" value="both">
+    {{ skill_filter('teach_skill', picked_teaching, teaching_groups,
+                    filter_open=teaching_open, open_name='teach_open',
+                    label='Teaches') }}
+    {{ skill_filter('learn_skill', picked_learning, learning_groups,
+                    filter_open=learning_open, open_name='learn_open',
+                    label='Wants to learn') }}
+  </form>
+</div>
+<p class="muted">Match at least one selected skill in each dropdown. An empty dropdown adds no restriction.</p>
+
+{% for match in matches %}
+  <div class="card">
+    {{ person_header(match) }}
+
+    <p>Can teach:
+      {% for skill in match.can_teach_me %}
+        <span class="chip match">{{ skill }}</span>
+      {% endfor %}
+    </p>
+
+    <p>Wants to learn:
+      {% for skill in match.wants_from_me %}
+        <span class="chip match">{{ skill }}</span>
+      {% endfor %}
+    </p>
+  </div>
+{% else %}
+  <p class="muted">
+    {% if picked_teaching or picked_learning %}
+    No two-way matches for these skills. Try other skills or clear the selections in each filter.
+    {% else %}
+    No two-way matches yet. Try adding more skills to your
+    <a href="{{ url_for('main.profile', tab='skills') }}">profile</a>.
+    {% endif %}
+  </p>
+{% endfor %}

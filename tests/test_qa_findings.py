@@ -90,13 +90,10 @@ def test_both_ways_page_has_points_and_directional_skill_filters(app, authentica
         db.session.add(Listing(user_id=people["learner"], skill_id=people["skill"], type="learn"))
         db.session.add(Listing(user_id=people["teacher"], skill_id=people["learner_skill"], type="learn"))
         db.session.commit()
-    page = authenticated_client.get("/matches").get_data(as_text=True)
+    page = authenticated_client.get("/dashboard?mode=both").get_data(as_text=True)
     assert "points available" in page
     assert "points-teacher" in page
     assert "Can teach" in page and "Wants to learn" in page
-    page = authenticated_client.get("/matches?teach_skill=Piano").get_data(as_text=True)
-    assert "points-teacher" in page and 'value="Piano" checked' in page
-    assert "remove-chip" not in page
 
 
 def test_timezone_menu_lists_each_place_once():
