@@ -82,8 +82,8 @@
           <p>{{ 'You earned one point.' if teaching else 'You spent one point.' }}</p>
 
         {% else %}
-          {# A request that was declined or withdrawn never reserved a point; an accepted lesson did #}
-          <p>{% if lesson.accepted_at %}The reserved point was released.{% else %}This request was declined or withdrawn. No points were involved.{% endif %}</p>
+          {# An accepted lesson or a learner's own request reserved a point; a teacher's unanswered offer did not #}
+          <p>{% if lesson.accepted_at or lesson.learner_asked %}The reserved point was released.{% else %}This request was declined or withdrawn. No points were involved.{% endif %}</p>
         {% endif %}
       </article>
     {% else %}
