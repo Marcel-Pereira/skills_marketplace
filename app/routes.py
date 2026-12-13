@@ -481,12 +481,15 @@ def matches():
             if listing.type == "learn" and skill in my_teaches:
                 person["wants_from_me"].add(skill)
 
+    # Use the same eligible people for cards and skill options.
     results = []
-    for person in people.values():
+    matching_user_ids = set()
+    for user_id, person in people.items():
         if person["can_teach_me"] and person["wants_from_me"]:
             person["can_teach_me"] = sorted(person["can_teach_me"])
             person["wants_from_me"] = sorted(person["wants_from_me"])
             results.append(person)
+            matching_user_ids.add(user_id)
 
     results.sort(key=lambda person: (
         -(len(person["can_teach_me"]) + len(person["wants_from_me"])),
@@ -498,10 +501,6 @@ def matches():
 
     # Count skills before applying either filter, so selecting one does not hide
     # options in the other. Only genuine exchanges contribute options or counts.
-    matching_user_ids = {
-        user_id for user_id, person in people.items()
-        if person["can_teach_me"] and person["wants_from_me"]
-    }
     categories = get_categories()
     teaching_groups = skill_filter_groups(
         categories,
