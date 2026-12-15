@@ -39,10 +39,3 @@
 .dashboard .person-bio.expanded .bio-text { display: block; }
 .dashboard .person-bio:disabled { cursor: default; }
 .dashboard .bio-toggle-label:not([hidden]) { display: block; margin-top: 4px; color: #00e; text-decoration: underline; }
-
-/* Keep the dropdown within the row when narrow screens wrap the filter buttons. */
-@media (max-width: 600px) {
-  .dashboard .filter-row { position: relative; }
-  .dashboard .filter { position: static; }
-  .dashboard .dropdown { left: 0; right: 0; min-width: 0; max-width: none; }
-}
