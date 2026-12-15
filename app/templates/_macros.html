@@ -6,7 +6,7 @@
    "categories" is the list from get_categories() in routes.py. "picker" is the dict from
    picker_state() in routes.py: selected skill names, the areas left open, the search text
    and its results.
-   Layout, top to bottom: a search box, the search results, then one chip per area (category).
+   Layout, top to bottom: area chips, the skills instruction, search, then open skill panels.
    Clicking an area chip shows that area's skills below the chips, clicking it again hides them.
    That needs no JavaScript: every area chip is a <label> for a hidden checkbox, and the CSS
    shows the panel that follows the checked checkbox (see ".area-toggle:checked ~ .panel").
@@ -14,8 +14,8 @@
    An area opens by itself when it has a selected skill or was open before a search.
    Search is a server round trip: the Search button posts the form with action=search.
    It comes before the page's own submit button, so pressing Enter in the box searches
-   instead of continuing. A skill shown in the results is left out of its panel, so it is
-   never in the form twice.
+   instead of continuing. Search opens the areas containing matching skills; a single
+   matching skill is selected automatically. Each skill appears only in its area's panel.
    Skill chips are checkboxes inside labels, and all share the same name, so the form sends every
    selected skill under that name. The server checks the names again (only_catalog_skills
    in routes.py), so a hand-made request can't add new skills either. #}
@@ -109,7 +109,7 @@
 {% endmacro %}
 
 {# Links shown in the nav once someone is signed in #}
-{% macro signed_in_nav(user) %}
+{% macro signed_in_nav() %}
   <div class="signed-in-nav">
     {# The section you're on is marked (class current) so it stands out; a chat counts as Messages #}
     {% set here = request.endpoint or '' %}
@@ -128,7 +128,7 @@
 {% macro form_token_field() %}<input type="hidden" name="form_token" value="{{ form_token() }}">{% endmacro %}
 
 {# One button that sends a lesson action: accept, confirm or cancel. The label is the button text.
-   next_url is the page to return to afterwards (the chat sets it; the lessons page does not). #}
+   next_url returns to the chat or preserves the selected filter on the lessons page. #}
 {% macro lesson_action(action, lesson, label, secondary=False, next_url=None) %}
   <form method="post" action="{{ url_for('lessons.' ~ action, lesson_id=lesson.id) }}">
     {{ form_token_field() }}
