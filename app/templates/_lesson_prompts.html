@@ -19,7 +19,7 @@
         {% if lesson.is_past %}
           <p class="muted">This time has passed, so it can't be accepted. Decline it and propose a new time.</p>
         {% endif %}
-        <div class="actions lesson-actions">
+        <div class="actions">
           {% if not lesson.is_past %}
             {{ lesson_action('accept', lesson, 'Accept', next_url=chat_url) }}
           {% endif %}

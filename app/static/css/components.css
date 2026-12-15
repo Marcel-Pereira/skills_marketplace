@@ -9,7 +9,8 @@
 .stack label { display: flex; flex-direction: column; gap: 6px; }
 .stack button { margin-top: 6px; padding: 10px 16px; }
 .form-error { color: #b42318; margin: 0; }
-input, select, button { font: inherit; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+input, select, textarea, button { font: inherit; }
+input, select, textarea { padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
 
 /* Buttons, including links styled as buttons. */
 button, .button { background: #222; color: #fff; border: none; padding: 8px 16px; cursor: pointer; text-decoration: none; border-radius: 6px; }
@@ -18,22 +19,24 @@ button, .button { background: #222; color: #fff; border: none; padding: 8px 16px
 .button.wide { display: block; padding: 10px 16px; }
 .button.wide + .button.wide { margin-top: 12px; }
 
+/* Shared filter layout; each page controls its spacing. */
+.dashboard .filter-row,
+.lessons-page .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 /* Shared skill chips. Checkbox chips turn dark when selected. */
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
+.chips, .areas { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips { margin: 16px 0 24px; }
 .chip { display: inline-block; padding: 6px 14px; margin: 2px; border: 1px solid #ddd; border-radius: 999px; background: #f7f7f7; }
 label.chip { cursor: pointer; }
-.chip input { display: none; }
-.chip:has(input:checked) { background: #222; color: #fff; border-color: #222; }
-.chip a { margin-left: 8px; color: inherit; text-decoration: none; font-size: 1.1em; }
+.chip input, .area-toggle { display: none; }
+.chip:has(input:checked), .chip.match { background: #222; color: #fff; border-color: #222; }
 
 /* Shared skill pickers: area chips open panels without JavaScript. */
 .skill-search { order: 3; flex: 0 0 100%; display: flex; gap: 8px; margin: 8px 0; }
 .skill-search input { flex: 1; }
 .search-message { order: 4; flex: 0 0 100%; margin: 0 0 8px; }
-.category-note { margin-left: 4px; font-size: 0.8em; opacity: 0.6; }
-.areas { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 24px; }
+.areas { margin: 12px 0 24px; }
 .area { display: contents; }
-.area-toggle { display: none; }
 /* Open areas keep a white background to distinguish them from selected skills. */
 .area-chip { order: 1; margin: 0; border-radius: 6px; background: #fff; }
 .area-toggle:checked + .area-chip { border-color: #222; font-weight: 600; }
@@ -41,7 +44,7 @@ label.chip { cursor: pointer; }
 .area-hint { order: 0; flex: 0 0 100%; margin: 0 0 4px; }
 .areas:not(:has(.area-toggle:checked)):not(:has(.search-message)) > .pick-hint,
 .areas:not(:has(.area-toggle:checked)):not(:has(.search-message)) > .skill-search { display: none; }
-.pick-hint { order: 2; flex: 0 0 100%; margin: 20px 0 4px; font-size: 1.5em; color: #222; }
+.pick-hint { order: 2; flex: 0 0 100%; margin: 20px 0 4px; font-size: 1.5em; }
 .panel { display: none; order: 5; flex: 0 0 100%; border-top: 1px solid #eee; padding-top: 8px; }
 .area-toggle:checked ~ .panel { display: block; }
 .panel-title { margin: 0; font-weight: 600; }
@@ -53,9 +56,10 @@ label.chip { cursor: pointer; }
 
 /* Shared toggle links for dashboard modes and profile sections. */
 .mode-switch { display: inline-flex; border: 1px solid #222; border-radius: 6px; overflow: hidden; }
-.mode-switch a { padding: 6px 18px; color: #222; text-decoration: none; }
+.mode-switch a, .mode-switch label { padding: 6px 18px; color: #222; }
+.mode-switch a { text-decoration: none; }
 .mode-switch a.active { background: #222; color: #fff; }
-.mode-switch label { padding: 6px 18px; color: #222; cursor: pointer; }
+.mode-switch label { cursor: pointer; }
 /* A line between options (links on the dashboard, labels on the profile Skills switch) */
 .mode-switch a + a, .mode-switch label + label { border-left: 1px solid #222; }
 

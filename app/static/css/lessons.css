@@ -1,6 +1,6 @@
 /* Lesson balances, booking and confirmation stay inside the lesson pages. */
-.lessons-page .points-box { margin-bottom: 24px; padding: 16px; border: 1px solid #ddd; border-radius: 8px; }
-.lessons-page .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 24px; }
+.lessons-page .points-box { margin-bottom: 24px; }
+.lessons-page .filter-row { margin-bottom: 24px; }
 .lessons-page .points-summary { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 0; }
 .lessons-page .points-rule { list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid #eee; color: #555; font-size: 0.9em; }
 .lessons-page .points-rule li + li { margin-top: 4px; }
@@ -8,7 +8,6 @@
 .lessons-page .points-summary dd { margin: 0; font-size: 1.25rem; font-weight: 600; }
 .lessons-page .lesson-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
 .lessons-page .lesson-heading h2 { margin: 0; font-size: 1.25rem; }
-.lessons-page .lesson-card { overflow-wrap: anywhere; }
 .lessons-page .lesson-status { color: #555; }
 .lessons-page .lesson-actions { flex-wrap: wrap; align-items: center; }
 .lessons-page .lesson-actions form { margin: 0; }
