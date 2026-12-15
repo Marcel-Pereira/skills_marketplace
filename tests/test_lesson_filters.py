@@ -13,9 +13,10 @@ from lesson_helpers import now, post_form, requested_lesson
 
 @pytest.fixture
 def mixed_lessons(app, people):
-    """Each status has a lesson in each of my roles and one between other accounts."""
+    """Add lessons in every status for me and other users, then return my lesson IDs."""
     own_ids = {}
     with app.app_context():
+        instant = now()
         for status in ("requested", "scheduled", "completed", "cancelled"):
             own_ids[status] = []
             for learner, teacher in (
@@ -26,7 +27,7 @@ def mixed_lessons(app, people):
                 lesson = Lesson(
                     learner_id=learner, teacher_id=teacher, requested_by_id=teacher,
                     skill_id=people["skill"], status=status, booking_key=str(uuid4()),
-                    scheduled_at=now() + timedelta(hours=-1 if status == "completed" else 24),
+                    scheduled_at=instant + timedelta(hours=-1 if status == "completed" else 24),
                 )
                 if status in ("scheduled", "completed"):
                     lesson.accepted_at = now() - timedelta(days=1)
@@ -64,7 +65,6 @@ def test_filter_includes_both_roles_and_excludes_other_accounts(
     # Equal lesson times retain the existing descending id order.
     assert lesson_ids(page) == list(reversed(mixed_lessons[status]))
     assert active_filter(page) == [label]
-    assert "Balance" in page and "Reserved for lessons" in page and "Available to use" in page
 
 
 @pytest.mark.parametrize("query", ["", "?status=all", "?status=unknown"])

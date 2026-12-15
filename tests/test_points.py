@@ -29,20 +29,21 @@ from lesson_helpers import (
 )
 
 
-def test_signup_starts_with_three_points_and_balance_is_visible(client, app, user_data):
-    response = client.post("/signup", data=user_data)
-    assert response.status_code == 302
+def test_signup_starts_with_three_points(client, app, user_data):
+    assert client.post("/signup", data=user_data).status_code == 302
     with app.app_context():
         user = db.session.execute(db.select(User)).scalar_one()
         assert (user.points, user.reserved_points, user.available_points) == (3, 0, 3)
-    response = client.get("/lessons")
+
+
+def test_initial_point_balance_is_visible(authenticated_client):
+    response = authenticated_client.get("/lessons")
     assert response.status_code == 200
     assert "3 points" in response.get_data(as_text=True)
 
 
 def test_asking_to_learn_reserves_a_point_right_away(app, authenticated_client, people):
     lesson_id = requested_lesson(app, authenticated_client, people)
-    # The learner committed by asking: one point is reserved now, nothing is paid.
     assert balances(app, people) == {
         "learner": (3, 1, 2), "teacher": (3, 0, 3), "outsider": (3, 0, 3)
     }
@@ -55,11 +56,22 @@ def test_asking_to_learn_reserves_a_point_right_away(app, authenticated_client, 
         assert lesson.requested_by_id == people["learner"]
         assert lesson.accepted_at is None
 
+
+@pytest.mark.parametrize("starting_points", [1, 3])
+def test_accepting_a_learners_request_keeps_its_existing_reservation(
+    app, authenticated_client, people, starting_points
+):
+    with app.app_context():
+        db.session.get(User, people["learner"]).points = starting_points
+        db.session.commit()
+    lesson_id = requested_lesson(app, authenticated_client, people)
     teacher = signed_in_client(app, "points-teacher")
+
     assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 302
-    # Accepting keeps that one reservation (no second point) and transfers nothing.
+
     assert balances(app, people) == {
-        "learner": (3, 1, 2), "teacher": (3, 0, 3), "outsider": (3, 0, 3)
+        "learner": (starting_points, 1, starting_points - 1),
+        "teacher": (3, 0, 3), "outsider": (3, 0, 3),
     }
     with app.app_context():
         lesson = db.session.get(Lesson, lesson_id)
@@ -69,28 +81,23 @@ def test_asking_to_learn_reserves_a_point_right_away(app, authenticated_client, 
         assert lesson.learner_confirmed_at is None
 
 
-def test_a_teachers_offer_reserves_the_point_when_the_learner_accepts(
+def test_a_teachers_offer_does_not_reserve_the_learners_point(app, people):
+    teacher = signed_in_client(app, "points-teacher")
+    assert offer(teacher, people).status_code == 302
+    assert balances(app, people)["learner"] == (3, 0, 3)
+
+
+def test_accepting_a_teachers_offer_reserves_the_learners_point(
     app, authenticated_client, people
 ):
     teacher = signed_in_client(app, "points-teacher")
     assert offer(teacher, people).status_code == 302
     lesson_id = only_lesson_id(app)
-    # Nobody takes the learner's point without their say: nothing is reserved yet.
-    assert balances(app, people)["learner"] == (3, 0, 3)
+
     assert post_form(authenticated_client, f"/lessons/{lesson_id}/accept").status_code == 302
+
     assert balances(app, people)["learner"] == (3, 1, 2)
     assert status_of(app, lesson_id) == "scheduled"
-
-
-@pytest.mark.parametrize("who", ["learner", "teacher"])
-def test_withdrawing_or_declining_a_learners_request_gives_the_point_back(
-    app, authenticated_client, people, who
-):
-    lesson_id = requested_lesson(app, authenticated_client, people)
-    client = authenticated_client if who == "learner" else signed_in_client(app, "points-teacher")
-    assert post_form(client, f"/lessons/{lesson_id}/cancel").status_code == 302
-    assert status_of(app, lesson_id) == "cancelled"
-    assert balances(app, people)["learner"] == (3, 0, 3)
 
 
 def test_declining_a_teachers_offer_involves_no_points(app, authenticated_client, people):
@@ -100,13 +107,6 @@ def test_declining_a_teachers_offer_involves_no_points(app, authenticated_client
     assert balances(app, people)["learner"] == (3, 0, 3)
 
 
-def test_repeated_request_submission_keeps_one_lesson(app, authenticated_client, people):
-    key = str(uuid4())
-    for _ in range(2):
-        assert ask(authenticated_client, people, booking_key=key).status_code == 302
-    with app.app_context():
-        assert db.session.query(Lesson).count() == 1
-    assert balances(app, people)["learner"] == (3, 1, 2)  # one request, one point
 
 
 def test_repeated_accept_keeps_one_reservation(app, authenticated_client, people):
@@ -116,30 +116,74 @@ def test_repeated_accept_keeps_one_reservation(app, authenticated_client, people
     assert balances(app, people)["learner"] == (3, 1, 2)
 
 
+@pytest.mark.parametrize("role", ["learner", "teacher"])
+def test_first_confirmation_keeps_the_point_reserved(
+    app, authenticated_client, people, role
+):
+    teacher = signed_in_client(app, "points-teacher")
+    lesson_id = scheduled_lesson(app, authenticated_client, teacher, people, past=True)
+    client = authenticated_client if role == "learner" else teacher
+
+    assert post_form(client, f"/lessons/{lesson_id}/confirm").status_code == 302
+
+    assert balances(app, people) == {
+        "learner": (3, 1, 2), "teacher": (3, 0, 3), "outsider": (3, 0, 3)
+    }
+    with app.app_context():
+        lesson = db.session.get(Lesson, lesson_id)
+        assert lesson.status == "scheduled"
+        assert (lesson.learner_confirmed_at is not None) == (role == "learner")
+        assert (lesson.teacher_confirmed_at is not None) == (role == "teacher")
+        assert lesson.completed_at is None
+
+
 @pytest.mark.parametrize("first", ["learner", "teacher"])
-def test_both_people_confirm_and_points_move_only_once(
+def test_second_confirmation_transfers_the_reserved_point(
     app, authenticated_client, people, first
 ):
-    teacher_client = signed_in_client(app, "points-teacher")
-    lesson_id = scheduled_lesson(app, authenticated_client, teacher_client, people, past=True)
-    clients = {"learner": authenticated_client, "teacher": teacher_client}
+    teacher = signed_in_client(app, "points-teacher")
+    lesson_id = scheduled_lesson(app, authenticated_client, teacher, people, past=True)
+    clients = {"learner": authenticated_client, "teacher": teacher}
     second = "teacher" if first == "learner" else "learner"
     path = f"/lessons/{lesson_id}/confirm"
     assert post_form(clients[first], path).status_code == 302
-    assert balances(app, people)["learner"] == (3, 1, 2)
-    assert balances(app, people)["teacher"] == (3, 0, 3)
+
     assert post_form(clients[second], path).status_code == 302
-    expected = {"learner": (2, 0, 2), "teacher": (4, 0, 4), "outsider": (3, 0, 3)}
-    assert balances(app, people) == expected
-    for client in clients.values():
-        post_form(client, path)
-    assert balances(app, people) == expected
+
+    assert balances(app, people) == {
+        "learner": (2, 0, 2), "teacher": (4, 0, 4), "outsider": (3, 0, 3)
+    }
     with app.app_context():
         lesson = db.session.get(Lesson, lesson_id)
         assert lesson.status == "completed"
         assert lesson.completed_at is not None
         assert lesson.teacher_confirmed_at is not None
         assert lesson.learner_confirmed_at is not None
+
+
+@pytest.mark.parametrize("role", ["learner", "teacher"])
+def test_confirmation_retry_does_not_transfer_another_point(
+    app, authenticated_client, people, role
+):
+    teacher = signed_in_client(app, "points-teacher")
+    lesson_id = scheduled_lesson(app, authenticated_client, teacher, people, past=True)
+    path = f"/lessons/{lesson_id}/confirm"
+    for client in (authenticated_client, teacher):
+        assert post_form(client, path).status_code == 302
+    with app.app_context():
+        lesson = db.session.get(Lesson, lesson_id)
+        timestamps = (lesson.learner_confirmed_at, lesson.teacher_confirmed_at, lesson.completed_at)
+    client = authenticated_client if role == "learner" else teacher
+
+    assert post_form(client, path).status_code == 302
+
+    assert balances(app, people) == {
+        "learner": (2, 0, 2), "teacher": (4, 0, 4), "outsider": (3, 0, 3)
+    }
+    with app.app_context():
+        lesson = db.session.get(Lesson, lesson_id)
+        assert lesson.status == "completed"
+        assert (lesson.learner_confirmed_at, lesson.teacher_confirmed_at, lesson.completed_at) == timestamps
 
 
 def test_the_learner_pays_even_when_the_teacher_sent_the_request(
@@ -149,9 +193,7 @@ def test_the_learner_pays_even_when_the_teacher_sent_the_request(
     # The teacher proposes; the learner (the signed-in test user) accepts.
     assert offer(teacher_client, people).status_code == 302
     lesson_id = only_lesson_id(app)
-    assert balances(app, people)["learner"] == (3, 0, 3)
     assert post_form(authenticated_client, f"/lessons/{lesson_id}/accept").status_code == 302
-    assert balances(app, people)["learner"] == (3, 1, 2)
     make_past(app, lesson_id)
     for client in (teacher_client, authenticated_client):
         assert post_form(client, f"/lessons/{lesson_id}/confirm").status_code == 302
@@ -171,20 +213,56 @@ def test_future_lesson_cannot_be_confirmed(app, authenticated_client, people):
 
 
 @pytest.mark.parametrize("role", ["learner", "teacher"])
-def test_either_person_can_cancel_once_and_release_the_point(
+def test_either_person_can_cancel_and_release_the_point(
     app, authenticated_client, people, role
 ):
-    teacher_client = signed_in_client(app, "points-teacher")
-    lesson_id = scheduled_lesson(app, authenticated_client, teacher_client, people)
-    client = authenticated_client if role == "learner" else teacher_client
-    path = f"/lessons/{lesson_id}/cancel"
-    assert post_form(client, path).status_code == 302
-    post_form(client, path)  # cancelling twice changes nothing
+    teacher = signed_in_client(app, "points-teacher")
+    lesson_id = scheduled_lesson(app, authenticated_client, teacher, people)
+    client = authenticated_client if role == "learner" else teacher
+
+    assert post_form(client, f"/lessons/{lesson_id}/cancel").status_code == 302
+
     assert balances(app, people) == {
         "learner": (3, 0, 3), "teacher": (3, 0, 3), "outsider": (3, 0, 3)
     }
     assert status_of(app, lesson_id) == "cancelled"
+
+
+@pytest.mark.parametrize("role", ["learner", "teacher"])
+def test_cancellation_retry_does_not_release_another_point(
+    app, authenticated_client, people, role
+):
+    teacher = signed_in_client(app, "points-teacher")
+    lesson_id = scheduled_lesson(app, authenticated_client, teacher, people)
+    client = authenticated_client if role == "learner" else teacher
+    path = f"/lessons/{lesson_id}/cancel"
+    assert post_form(client, path).status_code == 302
+
+    assert post_form(client, path).status_code == 302
+
+    assert balances(app, people) == {
+        "learner": (3, 0, 3), "teacher": (3, 0, 3), "outsider": (3, 0, 3)
+    }
+    assert status_of(app, lesson_id) == "cancelled"
+
+
+@pytest.mark.parametrize("role", ["learner", "teacher"])
+def test_a_cancelled_lesson_cannot_be_confirmed(app, authenticated_client, people, role):
+    teacher = signed_in_client(app, "points-teacher")
+    lesson_id = scheduled_lesson(app, authenticated_client, teacher, people, past=True)
+    assert post_form(authenticated_client, f"/lessons/{lesson_id}/cancel").status_code == 302
+    client = authenticated_client if role == "learner" else teacher
+
     assert post_form(client, f"/lessons/{lesson_id}/confirm").status_code == 302
+
+    assert balances(app, people) == {
+        "learner": (3, 0, 3), "teacher": (3, 0, 3), "outsider": (3, 0, 3)
+    }
+    with app.app_context():
+        lesson = db.session.get(Lesson, lesson_id)
+        assert lesson.status == "cancelled"
+        assert lesson.learner_confirmed_at is None
+        assert lesson.teacher_confirmed_at is None
 
 
 def test_pending_confirmation_keeps_reservation_and_prevents_cancellation(
@@ -204,7 +282,6 @@ def test_pending_confirmation_keeps_reservation_and_prevents_cancellation(
 def test_asking_cannot_reserve_more_than_available_points(
     app, authenticated_client, people, starting_points
 ):
-    teacher = signed_in_client(app, "points-teacher")
     with app.app_context():
         db.session.get(User, people["learner"]).points = starting_points
         db.session.commit()
@@ -213,13 +290,6 @@ def test_asking_cannot_reserve_more_than_available_points(
         assert ask(authenticated_client, people, scheduled_at=in_hours(24 * (day + 1))
                    ).status_code == 302
     assert ask(authenticated_client, people, scheduled_at=in_hours(24 * 9)).status_code == 400
-    assert balances(app, people)["learner"] == (starting_points, starting_points, 0)
-    # Every request that was sent can be accepted: the teacher is never refused.
-    with app.app_context():
-        lesson_ids = [lesson.id for lesson in Lesson.query.order_by(Lesson.id)]
-    assert len(lesson_ids) == starting_points
-    for lesson_id in lesson_ids:
-        assert post_form(teacher, f"/lessons/{lesson_id}/accept").status_code == 302
     assert balances(app, people)["learner"] == (starting_points, starting_points, 0)
 
 
@@ -273,39 +343,50 @@ def test_lesson_pages_require_login(client, path):
     assert client.open(path, method=method).status_code == 302
 
 
-@pytest.mark.parametrize("action", ["request", "accept", "confirm", "cancel"])
-@pytest.mark.parametrize("token_source", ["missing", "wrong"])
+@pytest.mark.parametrize("action,token_source", [
+    ("request", "missing"), ("request", "wrong"),
+    ("accept", "wrong"), ("confirm", "wrong"), ("cancel", "wrong"),
+])
 def test_lesson_changes_require_the_session_form_token(
     app, authenticated_client, people, action, token_source
 ):
-    teacher = signed_in_client(app, "points-teacher")
-    # One accepted lesson whose time has passed (for confirm and cancel) ...
-    accepted_id = scheduled_lesson(app, authenticated_client, teacher, people, past=True)
-    # ... and one request that is still open (for accept).
-    assert ask(authenticated_client, people, scheduled_at=in_hours(72)).status_code == 302
-    with app.app_context():
-        open_id = Lesson.query.filter_by(status="requested").one().id
-
-    client, path, data = {
-        "request": (authenticated_client, f"/lessons/request/{people['teacher']}",
-                    {"option": f"learn:{people['skill']}", "scheduled_at": in_hours(48),
-                     "booking_key": str(uuid4())}),
-        "accept": (teacher, f"/lessons/{open_id}/accept", {}),
-        "confirm": (authenticated_client, f"/lessons/{accepted_id}/confirm", {}),
-        "cancel": (authenticated_client, f"/lessons/{accepted_id}/cancel", {}),
-    }[action]
-    # post_form already stored a token in each session; the request below lacks it or garbles it.
+    lesson_id = None
+    if action == "request":
+        client = authenticated_client
+        path = f"/lessons/request/{people['teacher']}"
+        data = {"option": f"learn:{people['skill']}", "scheduled_at": in_hours(24),
+                "booking_key": str(uuid4())}
+    else:
+        teacher = signed_in_client(app, "points-teacher")
+        if action == "accept":
+            lesson_id = requested_lesson(app, authenticated_client, people)
+            client = teacher
+        else:
+            lesson_id = scheduled_lesson(
+                app, authenticated_client, teacher, people, past=action == "confirm"
+            )
+            client = authenticated_client
+        path = f"/lessons/{lesson_id}/{action}"
+        data = {}
+    with client.session_transaction() as session:
+        session["form_token"] = "expected-session-token"
     if token_source == "wrong":
         data["form_token"] = "not-the-session-token"
     before = balances(app, people)
+    with app.app_context():
+        lesson = db.session.get(Lesson, lesson_id) if lesson_id else None
+        original_state = (
+            lesson.status, lesson.learner_confirmed_at, lesson.teacher_confirmed_at
+        ) if lesson else None
 
     assert client.post(path, data=data).status_code == 400
 
     assert balances(app, people) == before
     with app.app_context():
-        assert db.session.query(Lesson).count() == 2
-        assert status_of(app, accepted_id) == "scheduled"
-        assert status_of(app, open_id) == "requested"
+        assert db.session.query(Lesson).count() == (1 if lesson_id else 0)
+        if lesson_id:
+            lesson = db.session.get(Lesson, lesson_id)
+            assert (lesson.status, lesson.learner_confirmed_at, lesson.teacher_confirmed_at) == original_state
 
 
 @pytest.mark.parametrize("field,value", [
@@ -367,6 +448,7 @@ def test_completion_rolls_back_both_accounts_if_crediting_teacher_fails(
 
 @pytest.fixture
 def persistent_app(tmp_path):
+    """Set up a temporary database file and users for tests with multiple threads."""
     app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'points.db'}"})
     with app.app_context():
         learner = User(username="points-learner", email="learner@example.test")

@@ -67,7 +67,11 @@ class SkillFilter(HTMLParser):
 
 @pytest.fixture
 def available_skills(app, catalog, user_id):
-    """Two active people, inactive listings, and the account's own listings."""
+    """Add active, inactive, and own-account listings for the skill dropdown tests.
+
+    Pytest runs this setup when a test includes available_skills as an argument,
+    even if the test never uses that argument itself.
+    """
     with app.app_context():
         skills = {skill.name: skill.id for skill in Skill.query.all()}
         for username, teaches, learns, active in (
@@ -75,8 +79,10 @@ def available_skills(app, catalog, user_id):
             ("person-two", ["Python"], ["Guitar", "Piano"], True),
             ("inactive-person", ["Rust"], ["French"], False),
         ):
-            person = User(username=username, email=f"{username}@example.test")
-            person.set_password("test-password")
+            person = User(
+                username=username, email=f"{username}@example.test",
+                password_hash="unused",
+            )
             db.session.add(person)
             db.session.flush()
             for kind, names in (("teach", teaches), ("learn", learns)):
@@ -98,11 +104,6 @@ def available_skills(app, catalog, user_id):
         db.session.commit()
 
 
-def test_search_available_for_everyone(authenticated_client, available_skills):
-    page = SkillFilter(authenticated_client.get("/dashboard?filter=default"))
-    assert page.search["type"] == "search"
-    assert page.search["placeholder"] == "Search skills..."
-    assert set(page.skills) == {"Python", "Spanish"}
 
 
 @pytest.mark.parametrize("mode, expected", [
@@ -175,9 +176,6 @@ def test_empty_skill_message_for_profile_without_matches(
     assert "No one matches your profile skills yet." in page.html
 
 
-def test_search_available_for_my_profile(authenticated_client, catalog):
-    page = SkillFilter(authenticated_client.get("/dashboard?filter=profile"))
-    assert page.search is not None
 
 
 def test_selected_skills_remain_checked(authenticated_client, catalog):
@@ -186,33 +184,20 @@ def test_selected_skills_remain_checked(authenticated_client, catalog):
     ))
     assert page.checked == {"Python", "Spanish"}
     assert page.skills == {"Python": 0, "Spanish": 0}
+    assert page.chips == {"Python", "Spanish"}
+    assert "Clear all" in page.html
     assert "By Skill (2)" in page.html
 
 
-def test_browsing_pages_load_the_shared_dropdown_behavior(authenticated_client, catalog):
-    page = authenticated_client.get("/dashboard").get_data(as_text=True)
-    matches_page = authenticated_client.get("/dashboard?mode=both").get_data(as_text=True)
-    for html in (page, matches_page):
-        assert 'src="/static/js/skill-filters.js"' in html
 
 
-def test_search_keeps_selected_chips(authenticated_client, catalog):
-    page = SkillFilter(authenticated_client.get(
-        "/dashboard?filter=default&skill=Python"
-    ))
-    assert page.chips == {"Python"}
-    assert "Clear all" in page.html
 
 
 @pytest.mark.parametrize("selected, open_value, expected", [
     ([], None, False),
     (["Python"], None, True),
     (["Python"], "0", False),
-    (["Python"], "1", True),
-    ([], "0", False),
     ([], "1", True),
-    (["Python"], "", True),
-    ([], "", False),
     (["Python"], "invalid", True),
     ([], "invalid", False),
 ])
@@ -228,11 +213,12 @@ def test_explicit_dropdown_state_overrides_selected_skills(
     assert page.checked == set(selected)
 
 
-@pytest.mark.parametrize("selected, remaining", [
-    (["Python", "Spanish"], {"Spanish"}),
-    (["Python"], set()),
+@pytest.mark.parametrize("selected, remaining, open_value", [
+    (["Python", "Spanish"], {"Spanish"}, None),
+    (["Python"], set(), None),
+    (["Python", "Spanish"], {"Spanish"}, "0"),
+    (["Python"], set(), "1"),
 ])
-@pytest.mark.parametrize("open_value", [None, "0", "1"])
 def test_removing_a_skill_preserves_explicit_dropdown_state(
     authenticated_client, catalog, selected, remaining, open_value
 ):

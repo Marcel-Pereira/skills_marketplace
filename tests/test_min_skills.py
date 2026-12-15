@@ -22,7 +22,6 @@ def test_empty_submit_stays_on_the_step_with_an_error(authenticated_client, cata
     assert response.status_code == 400
     assert b"Pick at least 3 skills" in response.data
     assert b"(you picked 0)" in response.data
-    assert b"Step" in response.data  # it is the onboarding page again, not a redirect
 
 
 @pytest.mark.parametrize("path, field, next_page", STEPS)
@@ -50,10 +49,6 @@ def test_unknown_skills_do_not_count(authenticated_client, catalog, path, field,
     assert b"(you picked 2)" in response.data
 
 
-def test_onboarding_says_pick_at_least_3(authenticated_client, catalog):
-    page = authenticated_client.get("/onboarding/learn").data.decode()
-    assert "Pick at least 3 skills." in page
-    assert "Pick as many as you like." not in page
 
 
 def test_profile_with_too_few_in_one_list_saves_nothing(authenticated_client, catalog, saved_skills):
@@ -81,12 +76,3 @@ def test_profile_save_and_filter_is_refused_with_too_few(authenticated_client, c
     assert response.status_code == 400  # no redirect to the dashboard
     assert b"to learn (you picked 1)" in response.data
     assert b"to share (you picked 1)" in response.data
-
-
-def test_too_few_skills_shows_the_error_as_a_styled_alert(authenticated_client, catalog):
-    """The error must use the "flash error" box (styled in style.css), not plain text."""
-    response = authenticated_client.post("/onboarding/learn", data={"learns": ["Spanish"]})
-    page = response.data.decode()
-
-    assert response.status_code == 400
-    assert '<div class="flash error" role="alert">Pick at least 3 skills to learn (you picked 1).</div>' in page

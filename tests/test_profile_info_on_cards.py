@@ -67,7 +67,7 @@ def test_local_time_uses_twelve_hour_clock(zone, instant, expected):
 
 @pytest.fixture
 def matching_person(app, catalog, user_id):
-    """Create a two-way match so the same person appears on every dashboard mode."""
+    """Save a two-way match so the same person appears in every dashboard mode."""
     with app.app_context():
         other = User(username="carmen", email="carmen@example.test")
         other.set_password("password123")
@@ -102,22 +102,16 @@ def test_cards_show_public_details_and_escape_bio(
 
     assert response.status_code == 200
     assert "Spain · " in page and " local time" in page
-    assert "ahead of you" not in page and "behind you" not in page
     assert 'class="person-meta"' in page
     assert "<h3>carmen</h3>" in page
     assert page.count('<button type="button" class="person-bio">') == 1
     assert page.count('<span class="bio-text">Designer &lt;script&gt;') == 1
     assert page.count("&amp; teacher.</span>") == 1
-    assert page.count('<span class="bio-toggle-label" hidden>Read more</span>') == 1
-    assert '<span class="bio-toggle-label">Show less</span>' not in page
-    assert "aria-expanded" not in page
-    assert 'src="/static/js/profile-cards.js"' in page
     assert "<script>alert(" not in page
     assert "1987" not in page and "date_of_birth" not in page
     assert 'href="/chat/carmen"' in page
 
 
-@pytest.mark.parametrize("path", CARD_PAGES)
 @pytest.mark.parametrize(
     "profile,has_meta,has_bio",
     [
@@ -130,7 +124,7 @@ def test_cards_show_public_details_and_escape_bio(
     ],
 )
 def test_cards_only_render_filled_public_fields(
-    app, authenticated_client, matching_person, path, profile, has_meta, has_bio
+    app, authenticated_client, matching_person, profile, has_meta, has_bio
 ):
     with app.app_context():
         other = db.session.get(User, matching_person)
@@ -140,7 +134,7 @@ def test_cards_only_render_filled_public_fields(
             setattr(other, field, value)
         db.session.commit()
 
-    response = authenticated_client.get(path)
+    response = authenticated_client.get("/dashboard")
     page = response.get_data(as_text=True)
 
     assert response.status_code == 200

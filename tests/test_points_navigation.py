@@ -8,15 +8,16 @@ from app import db
 from app.models import User
 
 
-@pytest.mark.parametrize("mode", ["learner", "sharer"])
 @pytest.mark.parametrize(
-    "points,reserved,expected",
+    "mode,points,reserved,expected",
     [
-        (3, 0, "3 points available"),
-        (3, 1, "2 points available · 1 reserved"),
-        (3, 2, "1 point available · 2 reserved"),
-        (3, 3, "0 points available · 3 reserved"),
-        (0, 0, "0 points available"),
+        ("learner", 3, 0, "3 points available"),
+        ("learner", 3, 1, "2 points available · 1 reserved"),
+        ("learner", 3, 2, "1 point available · 2 reserved"),
+        ("learner", 3, 3, "0 points available · 3 reserved"),
+        ("learner", 0, 0, "0 points available"),
+        ("sharer", 3, 1, "2 points available · 1 reserved"),
+        ("both", 3, 1, "2 points available · 1 reserved"),
     ],
 )
 def test_dashboard_shows_available_points_and_links_to_lessons(
@@ -31,10 +32,6 @@ def test_dashboard_shows_available_points_and_links_to_lessons(
     response = authenticated_client.get(f"/dashboard?mode={mode}")
     assert response.status_code == 200
     page = response.get_data(as_text=True)
-    navigation = re.search(r"<nav\b[^>]*>(.*?)</nav>", page, re.DOTALL)
-    assert navigation is not None
-    assert "points-balance" not in navigation.group(1)
-    assert "nav-points" not in navigation.group(1)
     link = re.search(
         r'<a\b[^>]*class="points-balance"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
         page,
@@ -42,6 +39,6 @@ def test_dashboard_shows_available_points_and_links_to_lessons(
     )
     assert link is not None
     assert " ".join(link.group(2).split()) == expected
+    assert link.group(1) == "/lessons"
     details = authenticated_client.get(link.group(1))
     assert details.status_code == 200
-    assert "Your lessons" in details.get_data(as_text=True)

@@ -87,7 +87,11 @@ class MatchPage(HTMLParser):
 
 @pytest.fixture
 def exchange_people(app, catalog, user_id):
-    """Distinct matches for each direction, including a skill used in both roles."""
+    """Add people with different skill exchanges for the two-way filter tests.
+
+    Pytest runs this setup when a test includes exchange_people as an argument,
+    even if the test never uses that argument itself.
+    """
     with app.app_context():
         skill_ids = {skill.name: skill.id for skill in Skill.query.all()}
 

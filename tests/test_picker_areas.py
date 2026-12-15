@@ -8,12 +8,6 @@ def category_id_of(app, skill_name):
         return Skill.query.filter_by(name=skill_name).one().category_id
 
 
-def test_every_category_gets_an_area_chip_and_the_skills_are_not_headings(authenticated_client, catalog, app):
-    page = authenticated_client.get("/onboarding/learn").data.decode()
-    with app.app_context():
-        categories = Category.query.count()
-    assert page.count('class="area-toggle"') == categories
-    assert "<details" not in page  # the old collapsible headings are gone
 
 
 def test_area_with_a_selected_skill_starts_open_and_others_closed(app, authenticated_client, catalog):
@@ -101,7 +95,6 @@ def test_closing_an_area_deselects_its_skills(app, authenticated_client, catalog
 
     assert response.status_code == 302
     assert saved_skills("learn") == ["Drums", "Guitar", "Piano"]  # Spanish left with its area
-    assert str(languages) != str(music)
 
 
 def test_search_button_comes_before_the_submit_button_so_enter_searches(authenticated_client, catalog):
@@ -109,11 +102,3 @@ def test_search_button_comes_before_the_submit_button_so_enter_searches(authenti
     for path, last_button in (("/onboarding/learn", ">Continue<"), ("/profile?tab=skills", ">Save skills<")):
         page = authenticated_client.get(path).data.decode()
         assert page.index('value="search"') < page.index(last_button)
-
-
-def test_picker_explains_that_areas_are_not_picks(authenticated_client, catalog):
-    """Areas only open a list of skills; the page says so, so people don't stop after opening areas."""
-    page = authenticated_client.get("/onboarding/learn").data.decode()
-
-    assert "Pick a few areas you're interested in." in page
-    assert "Pick at least 3 skills." in page

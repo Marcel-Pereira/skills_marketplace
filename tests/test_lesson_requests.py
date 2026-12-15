@@ -353,3 +353,48 @@ def test_the_database_refuses_impossible_lessons(app, people, extra):
         with pytest.raises(IntegrityError):
             db.session.commit()
         db.session.rollback()
+
+
+def test_declining_a_learners_request_says_the_point_is_free_again(app, authenticated_client, people):
+    # The learner's own request reserved their point when sent, so declining frees it.
+    lesson_id = requested_lesson(app, authenticated_client, people)
+    teacher = signed_in_client(app, "points-teacher")
+    page = post_form(teacher, f"/lessons/{lesson_id}/cancel", follow_redirects=True).get_data(as_text=True)
+    assert "Request cancelled. The reserved point is available again." in page
+
+
+def test_declining_a_teachers_offer_says_no_points_were_involved(app, authenticated_client, people):
+    # An offer reserves nothing until the learner accepts it.
+    teacher = signed_in_client(app, "points-teacher")
+    assert offer(teacher, people).status_code == 302
+    with app.app_context():
+        lesson_id = Lesson.query.one().id
+    page = post_form(authenticated_client, f"/lessons/{lesson_id}/cancel",
+                     follow_redirects=True).get_data(as_text=True)
+    assert "Request cancelled. No points were involved." in page
+
+
+def test_cancelling_an_accepted_lesson_says_the_point_is_free_again(app, authenticated_client, people):
+    teacher = signed_in_client(app, "points-teacher")
+    lesson_id = scheduled_lesson(app, authenticated_client, teacher, people)
+    page = post_form(authenticated_client, f"/lessons/{lesson_id}/cancel", follow_redirects=True).get_data(as_text=True)
+    assert "Lesson cancelled. The reserved point is available again." in page
+
+
+def test_same_two_people_cannot_book_the_same_time_twice(app, authenticated_client, people):
+    from lesson_helpers import ask, in_hours
+    when = in_hours(30)
+    assert ask(authenticated_client, people, scheduled_at=when).status_code == 302
+    page = ask(authenticated_client, people, scheduled_at=when).get_data(as_text=True)
+    assert "already have a lesson with this person at that time" in page
+    with app.app_context():
+        from app.models import Lesson
+        assert Lesson.query.count() == 1
+
+
+def test_refused_accept_redirects_back_with_the_error(app, authenticated_client, people):
+    lesson_id = requested_lesson(app, authenticated_client, people)
+    # The learner sent it, so the learner can't accept it: the error shows after a redirect.
+    response = post_form(authenticated_client, f"/lessons/{lesson_id}/accept", follow_redirects=True)
+    assert response.request.path == "/lessons"
+    assert "The other person has to answer it." in response.get_data(as_text=True)

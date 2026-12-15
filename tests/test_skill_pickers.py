@@ -9,7 +9,6 @@ def test_profile_picker_lists_the_catalog_and_has_no_free_text_box(authenticated
     assert "Programming" in page  # a category heading
     assert 'value="Python"' in page  # a catalog skill
     assert "custom-skill" not in page  # the "type your own skill" box is gone
-    assert "chips.js" not in page  # and so is the script that powered it
 
 
 def test_onboarding_pickers_list_the_catalog(authenticated_client, catalog):

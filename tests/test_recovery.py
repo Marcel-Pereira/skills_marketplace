@@ -1,6 +1,5 @@
 """Password recovery must require an answer and a current, short-lived grant."""
 from html.parser import HTMLParser
-import time
 
 import pytest
 from werkzeug.security import generate_password_hash
@@ -62,6 +61,7 @@ def change_password(client, password="replacement-password", confirmation=None, 
 
 @pytest.fixture
 def recovery_account(app, user_id, user_data):
+    """Save a security answer and return the account details for recovery tests."""
     with app.app_context():
         question = db.session.execute(
             db.select(SecurityQuestion).order_by(SecurityQuestion.id)
@@ -94,7 +94,9 @@ def test_login_links_to_recovery_and_username_loads_the_saved_question(client, r
 
 
 def test_successful_reset_changes_password_clears_recovery_and_requires_login(client, app, recovery_account):
-    grant(client, recovery_account)
+    verified = verify(client, recovery_account, answer="  aMbEr rIvEr  ")
+    assert verified.status_code == 302
+    assert verified.headers["Location"] == "/reset-password"
     with client.session_transaction() as session:
         assert "_user_id" not in session
         saved_session = repr(dict(session))
@@ -128,12 +130,6 @@ def test_successful_reset_changes_password_clears_recovery_and_requires_login(cl
     assert new_login.headers["Location"] == "/dashboard"
 
 
-def test_answer_ignores_case_and_surrounding_spaces(client, recovery_account):
-    response = verify(client, recovery_account, answer="  aMbEr rIvEr  ")
-    assert response.status_code == 302
-    assert response.headers["Location"] == "/reset-password"
-
-
 @pytest.mark.parametrize("answer", ["wrong-private-answer", "Amber  River"])
 def test_wrong_answer_cannot_grant_access_and_is_not_echoed(client, app, recovery_account, answer):
     response = verify(client, recovery_account, answer=answer)
@@ -165,12 +161,60 @@ def test_recovery_requires_the_case_sensitive_username(client, recovery_account,
     assert response.status_code == 401
 
 
-def test_legacy_account_can_still_log_in(client, user_id, user_data):
-    response = client.post("/login", data={
-        "username": user_data["username"], "password": user_data["password"],
-    })
+@pytest.mark.parametrize("path", ["/forgot-password", "/reset-password"])
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_authenticated_users_are_redirected_to_the_dashboard(authenticated_client, path, method):
+    response = authenticated_client.open(path, method=method)
     assert response.status_code == 302
     assert response.headers["Location"] == "/dashboard"
+
+
+@pytest.mark.parametrize("username", ["  ", "x" * 51], ids=["blank", "too-long"])
+def test_invalid_usernames_cannot_start_recovery(client, username):
+    response = client.post("/forgot-password", data={"action": "lookup", "username": username})
+    assert response.status_code == 400
+    with client.session_transaction() as session:
+        assert "recovery_user_id" not in session
+        assert "password_reset" not in session
+
+
+@pytest.mark.parametrize("answer", [" \t ", "a" * 256], ids=["blank", "too-long"])
+def test_invalid_answers_cannot_grant_a_reset(client, recovery_account, answer):
+    response = verify(client, recovery_account, answer=answer)
+    assert response.status_code == 400
+    if answer.strip():
+        assert answer not in response.get_data(as_text=True)
+    with client.session_transaction() as session:
+        assert "password_reset" not in session
+    assert client.get("/reset-password").status_code == 302
+
+
+@pytest.mark.parametrize("data", [{}, {"action": "unsupported"}], ids=["missing", "unsupported"])
+def test_recovery_requires_a_known_action(client, data):
+    response = client.post("/forgot-password", data=data)
+    assert response.status_code == 400
+    with client.session_transaction() as session:
+        assert "password_reset" not in session
+
+
+@pytest.mark.parametrize("lost", ["security_question_id", "security_answer_hash", "account"])
+def test_pending_recovery_fails_when_the_account_becomes_unavailable(client, app, recovery_account, lost):
+    assert lookup(client, recovery_account["username"]).status_code == 200
+    with app.app_context():
+        user = db.session.get(User, recovery_account["id"])
+        if lost == "account":
+            db.session.delete(user)
+        else:
+            setattr(user, lost, None)
+        db.session.commit()
+
+    response = client.post("/forgot-password", data={
+        "action": "verify", "security_answer": recovery_account["answer"],
+    })
+    assert response.status_code == 401
+    with client.session_transaction() as session:
+        assert "password_reset" not in session
+    assert lookup(client, recovery_account["username"]).status_code == 401
 
 
 def test_verification_without_a_pending_account_cannot_create_a_grant(client):
@@ -191,22 +235,22 @@ def test_reset_page_cannot_be_used_without_a_grant(client, method):
     assert response.headers["Location"] == "/forgot-password"
 
 
-@pytest.mark.parametrize("mutation", ["expired", "future", "bad-fingerprint", "missing-user", "malformed-time"])
-def test_invalid_grants_are_rejected_on_get_and_post(client, app, recovery_account, mutation):
+@pytest.mark.parametrize("field,value", [
+    pytest.param("verified_at", 999_399, id="expired"),
+    pytest.param("verified_at", 1_000_001, id="future"),
+    pytest.param("verified_at", "not-a-time", id="malformed-time"),
+    pytest.param("user_id", "1", id="malformed-user-id"),
+    pytest.param("user_id", 999999, id="missing-user"),
+    pytest.param("password_state", "0" * 64, id="wrong-fingerprint"),
+    pytest.param("password_state", None, id="non-string-fingerprint"),
+    pytest.param("password_state", "short", id="short-fingerprint"),
+    pytest.param("password_state", "é" * 64, id="non-ascii-fingerprint"),
+])
+def test_invalid_grants_are_rejected_on_get_and_post(client, app, recovery_account, monkeypatch, field, value):
+    monkeypatch.setattr("app.recovery.time.time", lambda: 1_000_000)
     grant(client, recovery_account)
     with client.session_transaction() as session:
-        permission = dict(session["password_reset"])
-        if mutation == "expired":
-            permission["verified_at"] = int(time.time()) - 601
-        elif mutation == "future":
-            permission["verified_at"] = int(time.time()) + 60
-        elif mutation == "bad-fingerprint":
-            permission["password_state"] = "0" * 64
-        elif mutation == "missing-user":
-            permission["user_id"] = 999999
-        else:
-            permission["verified_at"] = "not-a-time"
-        session["password_reset"] = permission
+        session["password_reset"] = {**session["password_reset"], field: value}
     cookie = client.get_cookie("session").value
 
     for method in ("GET", "POST"):
@@ -219,6 +263,16 @@ def test_invalid_grants_are_rejected_on_get_and_post(client, app, recovery_accou
 
     with app.app_context():
         assert db.session.get(User, recovery_account["id"]).password_hash == recovery_account["password_hash"]
+
+
+@pytest.mark.parametrize("age", [0, 600], ids=["just-verified", "last-valid-second"])
+def test_grants_are_valid_at_both_time_boundaries(client, recovery_account, monkeypatch, age):
+    monkeypatch.setattr("app.recovery.time.time", lambda: 1_000_000)
+    grant(client, recovery_account)
+    monkeypatch.setattr("app.recovery.time.time", lambda: 1_000_000 + age)
+    response = client.get("/reset-password")
+    assert response.status_code == 200
+    assert "password" in FormParser(response.get_data(as_text=True)).inputs
 
 
 def test_tampering_with_the_session_cookie_cannot_grant_reset_permission(client, recovery_account):
@@ -325,3 +379,13 @@ def test_starting_a_new_recovery_clears_previous_permission(client, recovery_acc
     assert client.get("/reset-password").status_code == 302
 
 
+@pytest.mark.parametrize("username,status", [("test-user", 200), ("unknown-account", 401), ("", 400)])
+def test_posting_a_new_lookup_revokes_the_previous_grant(client, recovery_account, username, status):
+    grant(client, recovery_account)
+    response = client.post("/forgot-password", data={"action": "lookup", "username": username})
+    assert response.status_code == status
+    with client.session_transaction() as session:
+        assert "password_reset" not in session
+    rejected = client.get("/reset-password")
+    assert rejected.status_code == 302
+    assert rejected.headers["Location"] == "/forgot-password"
