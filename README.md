@@ -1,7 +1,6 @@
 # Skills Marketplace
 
-A CS162 Flask project where people find others to learn from and teach, chat, and
-schedule lessons. Learners pay teachers with points after both confirm a lesson.
+Skills Marketplace is a Flask web app where people learn what they're curious about and teach what they know. Users find matching partners, chat, and schedule lessons. A point system keeps teaching and learning in balance.
 
 ## Set up the virtual environment
 
