@@ -16,8 +16,6 @@ input, select, textarea { padding: 8px; border: 1px solid #ccc; border-radius: 6
 button, .button { background: #222; color: #fff; border: none; padding: 8px 16px; cursor: pointer; text-decoration: none; border-radius: 6px; }
 .button.secondary, button.secondary { background: #eee; color: #222; }
 .actions { display: flex; gap: 8px; }
-.button.wide { display: block; padding: 10px 16px; }
-.button.wide + .button.wide { margin-top: 12px; }
 
 /* Shared filter layout; each page controls its spacing. */
 .dashboard .filter-row,

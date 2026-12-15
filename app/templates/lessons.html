@@ -5,7 +5,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/lessons.css') }}">
 {% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
-{% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
+{% block nav_links %}{{ signed_in_nav() }}{% endblock %}
 {% block content %}
   <div class="lessons-page">
     <h1>Your lessons</h1>

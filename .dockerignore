@@ -1,6 +1,50 @@
-.venv/
-__pycache__/
-*.db
-.git/
+# Local environments
+**/.venv/
+**/venv/
+**/env/
+**/ENV/
+
+# Python caches and generated reports
+**/__pycache__/
+**/*.py[cod]
+**/.cache/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.mypy_cache/
+**/.pyre/
+**/.pytype/
+**/.hypothesis/
+**/.tox/
+**/.nox/
+**/.coverage
+**/.coverage.*
+**/coverage.xml
+**/htmlcov/
+
+# Packaging output
+build/
+dist/
+**/*.egg-info/
+
+# Local databases, environment files, and logs
 instance/
 **/*.db
+**/*.db-journal
+**/*.db-wal
+**/*.db-shm
+**/.env
+**/.env.*
+**/.envrc
+**/*.log
+
+# Repository metadata and local tooling
+.git/
+.github/
+.agents/
+.codex/
+.playwright-mcp/
+
+# Operating system metadata
+**/.DS_Store
+**/Thumbs.db
+**/Desktop.ini

@@ -18,6 +18,10 @@
 .profile .profile-skills .chip { position: relative; }
 .profile .profile-skills .chip input { display: block; position: absolute; width: 1px; height: 1px; opacity: 0; }
 
+@media (max-width: 600px) {
+  .profile .profile-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* Profile > Skills: one picker at a time, chosen with the Learn / Share switch */
 .profile .view-toggle { position: absolute; opacity: 0; pointer-events: none; }
 .profile-skills:has(#view-learns:checked) .skills-teaches,

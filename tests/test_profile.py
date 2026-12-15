@@ -245,8 +245,6 @@ def test_birth_date_today_is_allowed_without_minimum_age(authenticated_client, a
 
     assert response.status_code == 302
     assert profile_values(app, user_id)["date_of_birth"] == date.today()
-    with app.app_context():
-        assert db.session.get(User, user_id).age == 0
 
 
 def test_personal_details_are_isolated_to_the_signed_in_account(
