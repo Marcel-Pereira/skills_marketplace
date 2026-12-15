@@ -1,17 +1,17 @@
 /* Dashboard filtering controls and match results. */
-.dashboard .page-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.dashboard .page-top,
+.dashboard .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .dashboard .points-balance { color: #555; overflow-wrap: anywhere; }
 /* Card with the points rules, shown when hovering the points */
-.dashboard .points-corner { position: relative; }
+.dashboard .points-corner, .dashboard .filter { position: relative; }
 .dashboard .points-popup { display: none; position: absolute; right: 0; top: 100%; z-index: 2; width: max-content; margin-top: 6px; padding: 12px 14px;
                            border: 1px solid #ddd; border-radius: 8px; background: #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); }
 .dashboard .points-corner:hover .points-popup, .dashboard .points-corner:focus-within .points-popup { display: block; }
 .dashboard .points-popup p { margin: 0; color: #555; font-size: 0.9em; }
 .dashboard .points-popup p + p { margin-top: 4px; }
-.dashboard .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 24px 0; }
-.dashboard .filter { position: relative; }
+.dashboard .filter-row { margin: 24px 0; }
 .dashboard .skill-filter { display: contents; }
-.dashboard .remove-chip { color: #222; font: inherit; cursor: pointer; }
+.dashboard .remove-chip { color: #222; }
 .dashboard .filter summary { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; list-style: none; }
 .dashboard .filter summary::-webkit-details-marker { display: none; }
 .dashboard .filter[open] summary { border-color: #222; }
@@ -27,25 +27,15 @@
 .dashboard .dropdown input[type="checkbox"] { width: 18px; height: 18px; margin: 0; padding: 0; accent-color: #222; }
 .dashboard .dropdown .category-title { display: block; margin: 14px 6px 2px; font-size: 0.9em; font-weight: 600; color: #555; }
 .dashboard .dropdown .skill-count { margin-left: auto; color: #777; font-size: 0.85em; }
-.dashboard .chip.match { background: #222; color: #fff; border-color: #222; }
-.dashboard .card-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .dashboard .card-header > .button { flex-shrink: 0; }
 
 /* Name and optional profile details share a row when there is room. */
 .dashboard .person-title { display: flex; flex: 1 1 260px; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.dashboard .person-title h3 { overflow-wrap: anywhere; }
 .dashboard .person-meta { color: #555; font-size: 0.9em; }
 
 /* Select the two-line bio preview to expand or collapse it. */
-.dashboard .person-bio { display: block; width: 100%; margin: 8px 0 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.dashboard .person-bio { display: block; width: 100%; margin: 8px 0 0; padding: 0; border-radius: 0; background: none; color: inherit; font-size: 14px; text-align: left; }
 .dashboard .bio-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dashboard .person-bio.expanded .bio-text { display: block; }
 .dashboard .person-bio:disabled { cursor: default; }
 .dashboard .bio-toggle-label:not([hidden]) { display: block; margin-top: 4px; color: #00e; text-decoration: underline; }
-
-/* Keep the dropdown within the row when narrow screens wrap the filter buttons. */
-@media (max-width: 600px) {
-  .dashboard .filter-row { position: relative; }
-  .dashboard .filter { position: static; }
-  .dashboard .dropdown { left: 0; right: 0; min-width: 0; max-width: none; }
-}

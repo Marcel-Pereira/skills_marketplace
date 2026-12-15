@@ -10,7 +10,7 @@
   <div class="lessons-page">
     <h1>Your lessons</h1>
     {# The balance, with the two points rules right under it. Each rule links to the dashboard to act on it. #}
-    <div class="points-box">
+    <div class="card points-box">
       <dl class="points-summary" aria-label="Your points">
         <div><dt>Balance</dt><dd>{{ current_user.points }} point{{ 's' if current_user.points != 1 }}</dd></div>
         <div><dt>Reserved for lessons</dt><dd>{{ current_user.reserved_points }} point{{ 's' if current_user.reserved_points != 1 }}</dd></div>

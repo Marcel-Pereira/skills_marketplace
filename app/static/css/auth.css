@@ -2,7 +2,7 @@
 .box { max-width: 360px; margin: 48px auto 0; padding: 32px; border: 1px solid #eee; border-radius: 12px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06); text-align: center; }
 .box h1 { margin: 0 0 6px; font-size: 1.8em; }
 .box > .muted { margin: 0 0 28px; }
-.box .stack { max-width: none; text-align: left; }
-.auth-switch { text-align: center; margin: 16px 0 0; }
+.box .stack { text-align: left; }
+.auth-switch { margin: 16px 0 0; }
 .demo-note { margin: 24px 0 0; padding-top: 20px; border-top: 1px solid #eee; color: #777; font-size: 0.9em; line-height: 1.6; }
 .demo-note strong { color: #444; }
