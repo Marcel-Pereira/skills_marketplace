@@ -10,7 +10,6 @@
 .profile .profile-account-hint { margin: -8px 0 0; font-size: 0.85em; }
 .profile .profile-field input, .profile .profile-field select, .profile .profile-field textarea { width: 100%; min-width: 0; box-sizing: border-box; }
 .profile .profile-field textarea { font: inherit; padding: 8px; border: 1px solid #ccc; border-radius: 6px; resize: vertical; }
-.profile .profile-age { align-self: end; margin: 0; padding-bottom: 8px; }
 .profile .profile-error { color: #b42318; margin: 0; }
 .profile .profile-field [aria-invalid="true"] { border-color: #b42318; }
 .profile .profile-actions { flex-wrap: wrap; }
@@ -20,7 +19,6 @@
 
 @media (max-width: 600px) {
   .profile .profile-fields { grid-template-columns: minmax(0, 1fr); }
-  .profile .profile-age { padding-bottom: 0; }
 }
 
 /* Profile > Skills: one picker at a time, chosen with the Learn / Share switch */

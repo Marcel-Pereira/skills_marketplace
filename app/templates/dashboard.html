@@ -7,7 +7,7 @@
   <script src="{{ url_for('static', filename='js/skill-filters.js') }}" defer></script>
 {% endblock %}
 {% block home_url %}{{ url_for('main.dashboard') }}{% endblock %}
-{% block nav_links %}{{ signed_in_nav(current_user) }}{% endblock %}
+{% block nav_links %}{{ signed_in_nav() }}{% endblock %}
 {% block content %}
 <div class="dashboard">
   {# Each mode uses the same dashboard shell. #}

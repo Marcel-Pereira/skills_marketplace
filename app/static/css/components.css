@@ -15,8 +15,6 @@ input, select, button { font: inherit; padding: 8px; border: 1px solid #ccc; bor
 button, .button { background: #222; color: #fff; border: none; padding: 8px 16px; cursor: pointer; text-decoration: none; border-radius: 6px; }
 .button.secondary, button.secondary { background: #eee; color: #222; }
 .actions { display: flex; gap: 8px; }
-.button.wide { display: block; padding: 10px 16px; }
-.button.wide + .button.wide { margin-top: 12px; }
 
 /* Shared skill chips. Checkbox chips turn dark when selected. */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 24px; }
@@ -24,13 +22,11 @@ button, .button { background: #222; color: #fff; border: none; padding: 8px 16px
 label.chip { cursor: pointer; }
 .chip input { display: none; }
 .chip:has(input:checked) { background: #222; color: #fff; border-color: #222; }
-.chip a { margin-left: 8px; color: inherit; text-decoration: none; font-size: 1.1em; }
 
 /* Shared skill pickers: area chips open panels without JavaScript. */
 .skill-search { order: 3; flex: 0 0 100%; display: flex; gap: 8px; margin: 8px 0; }
 .skill-search input { flex: 1; }
 .search-message { order: 4; flex: 0 0 100%; margin: 0 0 8px; }
-.category-note { margin-left: 4px; font-size: 0.8em; opacity: 0.6; }
 .areas { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 24px; }
 .area { display: contents; }
 .area-toggle { display: none; }

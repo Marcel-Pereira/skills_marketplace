@@ -294,8 +294,7 @@ def onboarding_step(step, question, field, purpose, next_endpoint):
         form = request.form if request.method == "POST" else None
         pickers = {field: picker_state(field, selected, categories, form, searching)}
         return render_template("onboarding.html", step=step, question=question, field=field,
-                               categories=categories, pickers=pickers,
-                               min_skills=MIN_SKILLS), status
+                               categories=categories, pickers=pickers), status
 
     if request.method == "POST":
         chosen = picked_skills(field, categories)
@@ -420,8 +419,6 @@ def dashboard():
                     "name": user.username,
                     "about": about_person(user),
                     "bio": (user.bio or "").strip(),
-                    "teaches": get_user_skills(user, "teach"),
-                    "learns": get_user_skills(user, "learn"),
                 },
                 "shared": [],
                 "profile_shared": [],
@@ -526,14 +523,16 @@ def get_two_way_matches(user, picked_teaching, picked_learning):
 
     # Each populated dropdown narrows the results; its selected skills are alternatives.
     if picked_teaching:
+        selected_teaching = set(picked_teaching)
         results = [
             person for person in results
-            if set(picked_teaching).intersection(person["can_teach_me"])
+            if selected_teaching.intersection(person["can_teach_me"])
         ]
     if picked_learning:
+        selected_learning = set(picked_learning)
         results = [
             person for person in results
-            if set(picked_learning).intersection(person["wants_from_me"])
+            if selected_learning.intersection(person["wants_from_me"])
         ]
 
     return results, teaching_groups, learning_groups
@@ -570,9 +569,9 @@ def profile():
             "profile.html", user=current_user, active_tab=active_tab,
             values=values, account_values=account_values, errors=errors,
             country_options=COUNTRY_OPTIONS, country_codes=COUNTRY_CODES,
-            timezone_options=TIMEZONE_OPTIONS, timezone_names=TIMEZONE_NAMES,
+            timezone_options=TIMEZONE_OPTIONS,
             today=date.today().isoformat(),
-            categories=categories, pickers=pickers, min_skills=MIN_SKILLS,
+            categories=categories, pickers=pickers,
             security_questions=security_questions,
             # Which picker the Learn / Share switch shows (kept after a search or a refused save)
             skills_view="teaches" if form and form.get("skills_view") == "teaches" else "learns",

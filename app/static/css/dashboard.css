@@ -15,7 +15,6 @@
 .dashboard .filter summary { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; list-style: none; }
 .dashboard .filter summary::-webkit-details-marker { display: none; }
 .dashboard .filter[open] summary { border-color: #222; }
-.dashboard .filter .count { background: #222; color: #fff; border-radius: 999px; padding: 0 8px; font-size: 0.85em; }
 
 /* The open list floats over the page without moving the cards. */
 .dashboard .dropdown { position: absolute; z-index: 1; margin-top: 4px; padding: 0 12px 12px; min-width: 280px; max-width: 360px; max-height: min(420px, 60vh); overflow-y: auto;

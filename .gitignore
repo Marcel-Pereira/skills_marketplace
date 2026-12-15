@@ -151,6 +151,10 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
 .envrc
 .venv
 env/
@@ -219,10 +223,17 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Project
-.venv/
+# Local SQLite databases and sidecar files
 *.db
-.env
-instance/
+*.db-journal
+*.db-wal
+*.db-shm
 
+# Local browser automation output and agent files
+/.playwright-mcp/
 .agents/
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini

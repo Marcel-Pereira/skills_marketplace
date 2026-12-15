@@ -16,7 +16,7 @@ COUNTRY_OPTIONS = sorted(
 COUNTRY_CODES = {code for code, name in COUNTRY_OPTIONS}
 # "localtime" means the server's timezone, so don't offer it as a user option.
 # Every name Python knows is accepted, including old aliases like America/Buenos_Aires.
-TIMEZONE_NAMES = set(available_timezones() - {"localtime"})
+TIMEZONE_NAMES = available_timezones() - {"localtime"}
 # The menu only offers the official list (zone.tab, shipped with tzdata), so each place
 # appears once, e.g. America/Argentina/Buenos_Aires without its old alias.
 TIMEZONE_OPTIONS = sorted(
