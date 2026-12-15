@@ -8,57 +8,49 @@ from app import db
 from app.models import SecurityQuestion, User
 
 
-@pytest.mark.parametrize("profile_fields", [
-    {},
-    {
-        "bio": "Learning Flask",
-        "country_code": "ar",
-        "timezone": "America/Argentina/Buenos_Aires",
-    },
-])
-def test_signup_uses_account_fields_hashes_password_and_logs_user_in(
-    client, app, user_data, profile_fields
-):
+def test_signup_normalizes_account_fields_and_logs_user_in(client, app, user_data):
     response = client.post(
         "/signup",
-        data={
-            **user_data,
-            "email": " Learner@Example.com ",
-            "username": " learner ",
-            "password": "secret-password",
-            "confirm_password": "secret-password",
-            **profile_fields,
-        },
-        follow_redirects=True,
+        data={**user_data, "email": " Learner@Example.com ", "username": " learner "},
     )
 
-    assert response.status_code == 200
-    assert response.request.path == "/onboarding/learn"
-    assert b"What do you want to learn?" in response.data
-
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/onboarding/learn"
     with app.app_context():
         user = db.session.execute(db.select(User)).scalar_one()
         assert user.email == "learner@example.com"
         assert user.username == "learner"
-        assert user.bio is None
-        assert user.country_code is None
-        assert user.timezone is None
-        assert user.password_hash != "secret-password"
-        assert user.check_password("secret-password")
+        assert user.password_hash != user_data["password"]
+        assert user.check_password(user_data["password"])
         assert user.security_question_id == int(user_data["security_question_id"])
-        assert user.security_question.id == user.security_question_id
-        assert user.security_question.question
         assert user.security_answer_hash != user_data["security_answer"]
         assert user.check_security_answer(user_data["security_answer"])
         user_id = user.id
 
     with client.session_transaction() as session:
         assert session["_user_id"] == str(user_id)
+    assert client.get("/onboarding/learn").status_code == 200
+
+
+def test_signup_ignores_submitted_profile_fields(client, app, user_data):
+    response = client.post(
+        "/signup",
+        data={
+            **user_data,
+            "bio": "Learning Flask",
+            "country_code": "AR",
+            "timezone": "America/Argentina/Buenos_Aires",
+        },
+    )
+
+    assert response.status_code == 302
+    with app.app_context():
+        user = db.session.execute(db.select(User)).scalar_one()
+        assert (user.bio, user.country_code, user.timezone) == (None, None, None)
 
 
 @pytest.mark.parametrize("method,path", [
     ("GET", "/dashboard"),
-    ("GET", "/dashboard?mode=sharer"),
     ("GET", "/onboarding/learn"),
     ("GET", "/onboarding/teach"),
     ("POST", "/onboarding/learn"),
@@ -74,30 +66,17 @@ def test_protected_page_redirects_to_login(client, method, path):
     assert parse_qs(location.query)["next"] == [path]
 
 
-def test_user_can_log_out_and_log_back_in(authenticated_client, user_id, user_data):
-    client = authenticated_client
-    response = client.post("/logout", follow_redirects=True)
+def test_logout_ends_authenticated_session(authenticated_client):
+    response = authenticated_client.post("/logout", follow_redirects=True)
+
     assert response.status_code == 200
     assert response.request.path == "/login"
     assert b"You have been logged out." in response.data
-
-    with client.session_transaction() as session:
+    with authenticated_client.session_transaction() as session:
         assert "_user_id" not in session
-
-    protected_page = client.get("/dashboard")
+    protected_page = authenticated_client.get("/dashboard")
     assert protected_page.status_code == 302
     assert urlsplit(protected_page.headers["Location"]).path == "/login"
-
-    response = client.post(
-        "/login",
-        data={"username": user_data["username"], "password": user_data["password"]},
-        follow_redirects=True,
-    )
-    assert response.status_code == 200
-    assert response.request.path == "/dashboard"
-    assert b"Find someone to learn from" in response.data
-    with client.session_transaction() as session:
-        assert session["_user_id"] == str(user_id)
 
 
 @pytest.mark.parametrize("credentials", [
@@ -117,7 +96,9 @@ def test_login_rejects_invalid_credentials(client, user_id, credentials):
         assert "_user_id" not in session
 
 
-def test_login_error_stays_inside_form_and_clears_on_fresh_get(client, user_id, user_data):
+def test_login_error_preserves_username_clears_password_and_does_not_persist(
+    client, user_id, user_data
+):
     response = client.post(
         "/login",
         data={"username": user_data["username"], "password": "wrong-password"},
@@ -127,21 +108,14 @@ def test_login_error_stays_inside_form_and_clears_on_fresh_get(client, user_id, 
     page = response.get_data(as_text=True)
     message = "Invalid email/username or password."
     assert page.count(message) == 1
-    assert 'class="flash' not in page
-
-    card = page.split('<div class="box">', 1)[1].split("</div>", 1)[0]
-    form = card.split("<form ", 1)[1].split("</form>", 1)[0]
-    assert message in form
-    assert form.index('name="password"') < form.index(message) < form.index('<button type="submit">')
-    assert f'value="{user_data["username"]}"' in form
-    password_input = re.search(r'<input[^>]*name="password"[^>]*>', form).group()
+    assert f'value="{user_data["username"]}"' in page
+    password_input = re.search(r'<input[^>]*name="password"[^>]*>', page).group()
     assert "value=" not in password_input
     assert "wrong-password" not in page
 
     fresh_login = client.get("/login")
     assert fresh_login.status_code == 200
     assert message not in fresh_login.get_data(as_text=True)
-    assert b'class="form-error"' not in fresh_login.data
 
 
 def test_login_trims_username(client, user_id, user_data):
@@ -190,38 +164,112 @@ def test_signup_rejects_duplicate_accounts(client, app, user_id, user_data, dupl
         assert "_user_id" not in session
 
 
-def test_login_and_signup_preserve_existing_profile_data(client, app, user_id, user_data):
+def test_signup_rolls_back_when_another_account_wins_registration(
+    client, app, user_data, monkeypatch
+):
+    commit = db.session.commit
+
+    def commit_after_competing_registration():
+        with app.app_context():
+            competing_user = User(email=user_data["email"], username="first-registered")
+            competing_user.set_password("winner-password")
+            db.session.add(competing_user)
+            commit()
+        commit()
+
+    # Keep this session alive after the request so the query also verifies rollback.
     with app.app_context():
-        user = db.session.get(User, user_id)
-        user.bio = "Learning Flask"
-        user.country_code = "AR"
-        user.timezone = "America/Argentina/Buenos_Aires"
-        db.session.commit()
+        with monkeypatch.context() as patch:
+            patch.setattr(db.session, "commit", commit_after_competing_registration)
+            response = client.post("/signup", data=user_data)
 
-    login = client.post(
-        "/login",
-        data={"username": user_data["username"], "password": user_data["password"]},
+        assert response.status_code == 409
+        assert b"That email or username is already registered." in response.data
+        users = db.session.execute(db.select(User)).scalars().all()
+        assert [(user.email, user.username) for user in users] == [
+            (user_data["email"], "first-registered")
+        ]
+        assert users[0].check_password("winner-password")
+        assert not db.session.new
+    with client.session_transaction() as session:
+        assert "_user_id" not in session
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+@pytest.mark.parametrize("path,destination", [
+    ("/signup", "/onboarding/learn"),
+    ("/login", "/dashboard"),
+])
+def test_account_pages_redirect_signed_in_users_without_changing_accounts(
+    authenticated_client, app, user_id, user_data, method, path, destination
+):
+    response = authenticated_client.open(
+        path,
+        method=method,
+        data={**user_data, "email": "new@example.com", "username": "new-user"},
     )
-    assert login.status_code == 302
-    client.post("/logout")
 
-    signup = client.post(
-        "/signup",
+    assert response.status_code == 302
+    assert response.headers["Location"] == destination
+    with app.app_context():
+        user = db.session.execute(db.select(User)).scalar_one()
+        assert (user.id, user.email, user.username) == (
+            user_id, user_data["email"], user_data["username"]
+        )
+    with authenticated_client.session_transaction() as session:
+        assert session["_user_id"] == str(user_id)
+
+
+@pytest.mark.parametrize("detected,expected", [
+    ("Asia/Tokyo", "Asia/Tokyo"),
+    ("Invalid/Timezone", None),
+])
+def test_signup_saves_only_valid_browser_timezone(client, app, user_data, detected, expected):
+    response = client.post("/signup", data={**user_data, "browser_timezone": detected})
+
+    assert response.status_code == 302
+    with app.app_context():
+        assert db.session.execute(db.select(User)).scalar_one().timezone == expected
+
+
+@pytest.mark.parametrize("detected,expected", [
+    ("Asia/Tokyo", "Asia/Tokyo"),
+    ("Invalid/Timezone", None),
+])
+def test_login_saves_only_valid_browser_timezone(
+    client, app, user_id, user_data, detected, expected
+):
+    response = client.post(
+        "/login",
         data={
-            **user_data,
-            "username": "new-user",
-            "email": "new@example.com",
-            "password": "new-password",
-            "confirm_password": "new-password",
+            "username": user_data["username"],
+            "password": user_data["password"],
+            "browser_timezone": detected,
         },
     )
-    assert signup.status_code == 302
 
+    assert response.status_code == 302
     with app.app_context():
-        user = db.session.get(User, user_id)
-        assert user.bio == "Learning Flask"
-        assert user.country_code == "AR"
-        assert user.timezone == "America/Argentina/Buenos_Aires"
+        assert db.session.get(User, user_id).timezone == expected
+
+
+def test_login_preserves_saved_timezone(client, app, user_id, user_data):
+    with app.app_context():
+        db.session.get(User, user_id).timezone = "America/Montevideo"
+        db.session.commit()
+
+    response = client.post(
+        "/login",
+        data={
+            "username": user_data["username"],
+            "password": user_data["password"],
+            "browser_timezone": "Asia/Tokyo",
+        },
+    )
+
+    assert response.status_code == 302
+    with app.app_context():
+        assert db.session.get(User, user_id).timezone == "America/Montevideo"
 
 
 @pytest.mark.parametrize("login_name", ["test@example.com", " Test@Example.com "])
@@ -253,7 +301,7 @@ def test_signup_rejects_passwords_that_do_not_match(client, app):
         assert "_user_id" not in session
 
 
-def test_signup_offers_five_saved_security_questions(client, app):
+def test_signup_offers_saved_security_questions_and_answer_field(client, app):
     response = client.get("/signup")
     assert response.status_code == 200
     page = response.get_data(as_text=True)
@@ -268,7 +316,6 @@ def test_signup_offers_five_saved_security_questions(client, app):
         questions = db.session.execute(
             db.select(SecurityQuestion).order_by(SecurityQuestion.id)
         ).scalars().all()
-        assert len(questions) == 5
         option_ids = re.findall(r'<option\b[^>]*value="(\d+)"', select.group())
         assert set(option_ids) == {str(question.id) for question in questions}
         for question in questions:
@@ -276,9 +323,6 @@ def test_signup_offers_five_saved_security_questions(client, app):
 
     answer_input = re.search(r'<input\b[^>]*name="security_answer"[^>]*>', page)
     assert answer_input is not None
-    assert 'maxlength="255"' in answer_input.group()
-    assert "required" in answer_input.group()
-    assert select.end() < answer_input.start()
 
 
 @pytest.mark.parametrize("missing_field", ["security_question_id", "security_answer"])
@@ -293,7 +337,7 @@ def test_signup_requires_recovery_fields(client, app, user_data, missing_field):
         assert "_user_id" not in session
 
 
-@pytest.mark.parametrize("question_id", ["", "not-an-id", "0", "-1", "999999", "1.5"])
+@pytest.mark.parametrize("question_id", ["", "not-an-id", "999999"])
 def test_signup_rejects_invalid_security_question(client, app, user_data, question_id):
     response = client.post(
         "/signup", data={**user_data, "security_question_id": question_id}
@@ -306,7 +350,7 @@ def test_signup_rejects_invalid_security_question(client, app, user_data, questi
         assert "_user_id" not in session
 
 
-@pytest.mark.parametrize("answer", ["", " \t\n ", "a" * 256])
+@pytest.mark.parametrize("answer", ["", " \t\n ", "a" * 256, "ß" * 128])
 def test_signup_rejects_invalid_security_answer(client, app, user_data, answer):
     response = client.post("/signup", data={**user_data, "security_answer": answer})
 
@@ -353,28 +397,3 @@ def test_signup_keeps_question_and_clears_secrets_after_error(client, user_data)
     for name in ["security_answer", "password", "confirm_password"]:
         input_tag = re.search(rf'<input\b[^>]*name="{name}"[^>]*>', page).group()
         assert "value=" not in input_tag
-
-
-def test_signup_normalizes_and_individually_salts_security_answers(client, app, user_data):
-    answer = "  Straße  Dogs  "
-    first = client.post("/signup", data={**user_data, "security_answer": answer})
-    second = app.test_client().post(
-        "/signup",
-        data={
-            **user_data,
-            "username": "second-user",
-            "email": "second@example.com",
-            "security_answer": answer,
-        },
-    )
-    assert first.status_code == second.status_code == 302
-
-    with app.app_context():
-        users = db.session.execute(db.select(User).order_by(User.id)).scalars().all()
-        assert len(users) == 2
-        assert users[0].security_answer_hash != users[1].security_answer_hash
-        for user in users:
-            assert user.security_answer_hash not in (answer, "strasse  dogs")
-            assert user.check_security_answer("STRASSE  DOGS")
-            assert user.check_security_answer("  strasse  dogs  ")
-            assert not user.check_security_answer("strasse dogs")

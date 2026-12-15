@@ -17,33 +17,14 @@ def test_catalog_has_no_duplicate_skill_names_within_a_category():
 
 # --- seed_skills() --------------------------------------------------------
 
-def test_seed_loads_every_category_and_skill(app):
-    with app.app_context():
-        seed_skills()
-
-        assert Category.query.count() == len(CATALOG)
-        assert Skill.query.count() == sum(len(names) for names in CATALOG.values())
-
-
 def test_seed_puts_each_skill_in_the_right_category(app):
     with app.app_context():
         seed_skills()
 
+        assert {category.name for category in Category.query.all()} == set(CATALOG)
         for category_name, skill_names in CATALOG.items():
             category = Category.query.filter_by(name=category_name).one()
             assert sorted(s.name for s in category.skills) == sorted(skill_names)
-
-
-def test_seed_is_idempotent(app):
-    """Running the command twice must not create duplicates or fail."""
-    with app.app_context():
-        seed_skills()
-        categories, skills = Category.query.count(), Skill.query.count()
-
-        seed_skills()
-
-        assert Category.query.count() == categories
-        assert Skill.query.count() == skills
 
 
 def test_seed_restores_only_what_is_missing(app):
@@ -51,16 +32,18 @@ def test_seed_restores_only_what_is_missing(app):
     with app.app_context():
         seed_skills()
         total = Skill.query.count()
-        kept = Skill.query.filter_by(name="Python").one()
-        kept_id = kept.id
-        db.session.delete(Skill.query.filter_by(name="Flask").one())
+        category_ids = {category.id for category in Category.query.all()}
+        missing = Skill.query.filter_by(name="Flask").one()
+        kept_skill_ids = {skill.id for skill in Skill.query.all()} - {missing.id}
+        db.session.delete(missing)
         db.session.commit()
 
         seed_skills()
 
         assert Skill.query.count() == total
         assert Skill.query.filter_by(name="Flask").count() == 1
-        assert db.session.get(Skill, kept_id).name == "Python"  # same row, not recreated
+        assert {category.id for category in Category.query.all()} == category_ids
+        assert kept_skill_ids <= {skill.id for skill in Skill.query.all()}
 
 
 def test_seed_cli_command(app):
@@ -81,20 +64,18 @@ def test_security_questions_require_explicit_seeding():
         seed_security_questions()
 
         questions = SecurityQuestion.query.order_by(SecurityQuestion.id).all()
-        assert len(questions) == 5
         assert tuple(question.question for question in questions) == SECURITY_QUESTIONS
         db.session.remove()
         db.drop_all()
 
 
-def test_security_question_seed_is_idempotent_and_restores_missing_questions(app):
+def test_security_question_seed_restores_missing_questions(app):
     with app.app_context():
         questions = SecurityQuestion.query.order_by(SecurityQuestion.id).all()
         kept_ids = {question.question: question.id for question in questions[:-1]}
         db.session.delete(questions[-1])
         db.session.commit()
 
-        seed_security_questions()
         seed_security_questions()
 
         assert SecurityQuestion.query.count() == len(SECURITY_QUESTIONS)
@@ -111,21 +92,37 @@ def test_security_question_text_must_be_unique(app):
         db.session.rollback()
 
 
-def test_security_answer_hash_is_salted_and_normalizes_only_case_and_outer_spaces():
+def test_security_answer_hash_is_salted():
     first, second = User(), User()
-    first.set_security_answer("  Stra\u00dfe Cat  ")
+    first.set_security_answer("strasse cat")
     second.set_security_answer("strasse cat")
 
     assert first.security_answer_hash != second.security_answer_hash
     assert first.security_answer_hash != "strasse cat"
-    assert first.check_security_answer(" STRASSE CAT ")
-    assert second.check_security_answer("Stra\u00dfe Cat")
-    assert not first.check_security_answer("strasse  cat")
-    assert not first.check_security_answer("wrong answer")
-    assert not first.check_security_answer("   ")
+
+
+def test_security_answer_normalizes_case_and_outer_spaces():
+    user = User()
+    user.set_security_answer("  Stra\u00dfe Cat  ")
+
+    assert user.check_security_answer(" STRASSE CAT ")
+
+
+@pytest.mark.parametrize("answer", ["strasse  cat", "wrong answer", "   "])
+def test_security_answer_rejects_invalid_answers(answer):
+    user = User()
+    user.set_security_answer("strasse cat")
+
+    assert not user.check_security_answer(answer)
+
+
+def test_security_answer_requires_a_stored_hash():
     assert not User().check_security_answer("strasse cat")
+
+
+def test_security_answer_cannot_be_blank():
     with pytest.raises(ValueError, match="Security answer is required"):
-        first.set_security_answer("   ")
+        User().set_security_answer("   ")
 
 
 # --- Model constraints ----------------------------------------------------

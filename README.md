@@ -72,6 +72,26 @@ Or with Python:
 python -m pytest
 ```
 
+Run a single feature's tests with `python -m pytest tests/test_dashboard.py`.
+
+### Writing tests
+
+Use the `client` fixture for signed-out requests and `authenticated_client` for
+signed-in requests. For example, signed-out visitors to the home page go to login.
+
+```python
+def test_home_page(client):
+    response = client.get("/")
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/login"
+```
+
+Group tests by the feature they exercise. Give each case one observable behavior
+and its own starting state. The shared app fixture gives each parameterized case
+a fresh in-memory database. Use fixtures and `lesson_helpers.py` for prerequisites
+so tests can run independently. Assert results, permissions, and saved state.
+For failed writes, check that saved data stays intact and a later operation succeeds.
+
 ## Flask / Click commands
 
 | Command | Make equivalent | Purpose |

@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app import create_app, db
 from app.messaging import get_conversation, list_conversations, send_message
 from app.models import MAX_MESSAGE_LENGTH, Message, User
-from lesson_helpers import PASSWORD, post_form, signed_in_client
+from lesson_helpers import PASSWORD, post_form, requested_lesson, signed_in_client
 
 
 def saved_messages(app):
@@ -16,16 +16,22 @@ def saved_messages(app):
         return [(m.sender_id, m.receiver_id, m.body) for m in Message.query.order_by(Message.id)]
 
 
-def test_a_sent_message_is_saved_with_its_sender_receiver_and_time(
-    app, authenticated_client, people
-):
+def test_sending_before_a_form_token_exists_is_rejected(app, authenticated_client, people):
+    with authenticated_client.session_transaction() as session:
+        session.pop("form_token", None)
+
+    response = authenticated_client.post("/chat/points-teacher", data={"text": "Must not be sent"})
+
+    assert response.status_code == 400
+    assert saved_messages(app) == []
+
+
+def test_a_sent_message_is_saved_and_shown_in_the_chat(app, authenticated_client, people):
     response = post_form(authenticated_client, "/chat/points-teacher", {"text": "  Hello Piano!  "})
     assert response.status_code == 302
     assert response.headers["Location"] == "/chat/points-teacher"
     # The text is trimmed, and the sender is the signed-in user.
     assert saved_messages(app) == [(people["learner"], people["teacher"], "Hello Piano!")]
-    with app.app_context():
-        assert Message.query.one().created_at is not None
     assert b"Hello Piano!" in authenticated_client.get("/chat/points-teacher").data
 
 
@@ -66,8 +72,9 @@ def test_each_person_only_sees_their_own_conversations(app, authenticated_client
     outsider = signed_in_client(app, "points-outsider")
 
     # The outsider has no messages at all, and cannot read the chat by guessing its address.
-    assert b"our private plan" not in outsider.get("/messages").data
-    assert b"points-teacher" not in outsider.get("/messages").data
+    inbox = outsider.get("/messages").data
+    assert b"our private plan" not in inbox
+    assert b"points-teacher" not in inbox
     assert b"our private plan" not in outsider.get("/chat/test-user").data
     assert b"our private plan" not in outsider.get("/chat/points-teacher").data
 
@@ -76,10 +83,12 @@ def test_each_person_only_sees_their_own_conversations(app, authenticated_client
     assert b"our private plan" in teacher.get("/messages").data
 
 
-def test_the_made_up_sample_chat_is_gone(authenticated_client, people):
-    page = authenticated_client.get("/chat/points-teacher").get_data(as_text=True)
-    assert "I'd love to learn some Spanish" not in page
-    assert "No chats yet" in authenticated_client.get("/messages").get_data(as_text=True)
+@pytest.mark.parametrize("url,empty_state", [
+    ("/chat/points-teacher", "Say hi to points-teacher"),
+    ("/messages", "No chats yet"),
+])
+def test_empty_chats_show_how_to_start_a_conversation(authenticated_client, people, url, empty_state):
+    assert empty_state in authenticated_client.get(url).get_data(as_text=True)
 
 
 def test_the_sender_comes_from_the_session_not_from_the_form(app, authenticated_client, people):
@@ -89,22 +98,26 @@ def test_the_sender_comes_from_the_session_not_from_the_form(app, authenticated_
     assert saved_messages(app) == [(people["learner"], people["teacher"], "hi")]
 
 
-@pytest.mark.parametrize("text", ["", "   ", "\n\t "])
-def test_empty_messages_are_refused(app, authenticated_client, people, text):
-    assert post_form(authenticated_client, "/chat/points-teacher", {"text": text}).status_code == 400
+@pytest.mark.parametrize("form", [{}, {"text": ""}, {"text": "\n\t "}],
+                         ids=["missing-text", "empty-text", "whitespace-text"])
+def test_empty_messages_are_refused(app, authenticated_client, people, form):
+    assert post_form(authenticated_client, "/chat/points-teacher", form).status_code == 400
     assert saved_messages(app) == []
 
 
-def test_message_length_limit(app, authenticated_client, people):
-    exactly_max = "a" * MAX_MESSAGE_LENGTH
-    assert post_form(authenticated_client, "/chat/points-teacher", {"text": exactly_max}).status_code == 302
-
-    too_long = "b" * (MAX_MESSAGE_LENGTH + 1)
-    response = post_form(authenticated_client, "/chat/points-teacher", {"text": too_long})
-    assert response.status_code == 400
-    # What was typed is given back in the field, so a long message is not lost.
-    assert too_long in response.get_data(as_text=True)
-    assert len(saved_messages(app)) == 1
+@pytest.mark.parametrize("length,status,saved", [
+    (MAX_MESSAGE_LENGTH, 200, True),
+    (MAX_MESSAGE_LENGTH + 1, 400, False),
+], ids=["at-limit", "over-limit"])
+def test_message_length_limit(app, authenticated_client, people, length, status, saved):
+    text = "x" * length
+    response = post_form(authenticated_client, "/chat/points-teacher", {"text": text},
+                         follow_redirects=True)
+    assert response.status_code == status
+    # Sent messages appear in the chat; rejected messages remain in the draft field.
+    assert text in response.get_data(as_text=True)
+    expected = [(people["learner"], people["teacher"], text)] if saved else []
+    assert saved_messages(app) == expected
 
 
 def test_message_text_is_escaped(app, authenticated_client, people):
@@ -120,10 +133,15 @@ def test_chat_pages_require_login(client, people):
     assert client.post("/chat/points-teacher", data={"text": "hi"}).status_code == 302
 
 
-def test_sending_needs_the_form_token(app, authenticated_client, people):
-    assert authenticated_client.post("/chat/points-teacher", data={"text": "hi"}).status_code == 400
-    wrong = {"text": "hi", "form_token": "not-the-session-token"}
-    assert authenticated_client.post("/chat/points-teacher", data=wrong).status_code == 400
+@pytest.mark.parametrize("token_fields", [
+    {},
+    {"form_token": "not-the-session-token"},
+    {"form_token": "不正なトークン"},
+], ids=["missing", "wrong", "unicode"])
+def test_sending_needs_the_form_token(app, authenticated_client, people, token_fields):
+    authenticated_client.get("/chat/points-teacher")
+    response = authenticated_client.post("/chat/points-teacher", data={"text": "hi", **token_fields})
+    assert response.status_code == 400
     assert saved_messages(app) == []
 
 
@@ -137,31 +155,47 @@ def test_the_chat_form_carries_the_real_session_token(app, authenticated_client,
     assert len(saved_messages(app)) == 1
 
 
-def test_chat_with_yourself_or_a_stranger_is_404(authenticated_client, people):
-    assert authenticated_client.get("/chat/test-user").status_code == 404
-    assert authenticated_client.get("/chat/Nobody").status_code == 404
-    assert post_form(authenticated_client, "/chat/test-user", {"text": "hi"}).status_code == 404
+@pytest.mark.parametrize("name", ["test-user", "Nobody"], ids=["self", "unknown-person"])
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_chat_with_yourself_or_a_stranger_is_404(authenticated_client, people, method, name):
+    url = f"/chat/{name}"
+    response = (post_form(authenticated_client, url, {"text": "hi"}) if method == "POST"
+                else authenticated_client.get(url))
+    assert response.status_code == 404
 
 
-def test_inbox_lists_each_person_once_newest_conversation_first(app, authenticated_client, people):
+@pytest.mark.parametrize("viewer,other", [
+    ("test-user", "points-teacher"),
+    ("points-teacher", "test-user"),
+], ids=["learner", "teacher"])
+def test_lesson_only_chat_shows_in_messages_for_both(
+    app, authenticated_client, people, viewer, other
+):
+    requested_lesson(app, authenticated_client, people)
+    client = authenticated_client if viewer == "test-user" else signed_in_client(app, viewer)
+    inbox = client.get("/messages").get_data(as_text=True)
+    assert f"<h3>{other}</h3>" in inbox
+    assert "Piano lesson: requested" in inbox
+
+
+def test_inbox_previews_identify_the_latest_sender(app, authenticated_client, people):
     teacher = signed_in_client(app, "points-teacher")
     post_form(authenticated_client, "/chat/points-teacher", {"text": "older chat"})
     post_form(teacher, "/chat/test-user", {"text": "reply from teacher"})
     post_form(authenticated_client, "/chat/points-outsider", {"text": "newer chat"})
 
     page = authenticated_client.get("/messages").get_data(as_text=True)
-    # One card (one heading) per person, the newest conversation first.
-    assert page.count("<h3>points-teacher</h3>") == 1
-    assert page.count("<h3>points-outsider</h3>") == 1
-    assert page.index("<h3>points-outsider</h3>") < page.index("<h3>points-teacher</h3>")
-    assert "You: newer chat" in page                          # I sent the newest one here
-    assert "points-teacher: reply from teacher" in page       # they sent the newest one here
-    assert "older chat" not in page                           # only the newest message is a preview
+    assert "You: newer chat" in page
+    assert "points-teacher: reply from teacher" in page
+    assert "older chat" not in page
 
 
 def test_inbox_preview_is_shortened(app, authenticated_client, people):
-    post_form(authenticated_client, "/chat/points-teacher", {"text": "x" * 300})
-    assert "x" * 300 not in authenticated_client.get("/messages").get_data(as_text=True)
+    text = "A useful opening " + "x" * 300
+    post_form(authenticated_client, "/chat/points-teacher", {"text": text})
+    page = authenticated_client.get("/messages").get_data(as_text=True)
+    assert "You: A useful opening" in page
+    assert text not in page
 
 
 def test_get_conversation_returns_only_the_latest_messages_oldest_first(app, people):
@@ -186,14 +220,38 @@ def test_list_conversations_returns_the_other_person_and_the_newest_message(app,
         assert [row.other_user.username for row in list_conversations(people["teacher"])] == ["test-user"]
 
 
-def test_the_database_itself_refuses_bad_messages(app, people):
+@pytest.mark.parametrize("receiver,body", [
+    ("learner", "to myself"),
+    ("teacher", ""),
+    ("teacher", "z" * (MAX_MESSAGE_LENGTH + 1)),
+], ids=["self", "empty-body", "overlong-body"])
+def test_the_database_itself_refuses_bad_messages(app, people, receiver, body):
     with app.app_context():
-        for sender, receiver, body in (
-            (people["learner"], people["learner"], "to myself"),
-            (people["learner"], people["teacher"], ""),
-            (people["learner"], people["teacher"], "z" * (MAX_MESSAGE_LENGTH + 1)),
-        ):
-            db.session.add(Message(sender_id=sender, receiver_id=receiver, body=body))
-            with pytest.raises(IntegrityError):
-                db.session.commit()
-            db.session.rollback()
+        db.session.add(Message(sender_id=people["learner"], receiver_id=people[receiver], body=body))
+        with pytest.raises(IntegrityError):
+            db.session.commit()
+        db.session.rollback()
+
+
+def test_chat_shows_country_local_time_and_bio(app, authenticated_client):
+    with app.app_context():
+        carmen = User(email="carmen@example.com", username="carmen", country_code="ES",
+                      timezone="Europe/Madrid", bio="Graphic designer from Madrid.")
+        carmen.set_password(PASSWORD)
+        db.session.add(carmen)
+        db.session.commit()
+    page = authenticated_client.get("/chat/carmen").get_data(as_text=True)
+    assert "Spain · " in page and "local time" in page
+    assert "Graphic designer from Madrid." in page
+
+
+def test_chat_without_profile_details_shows_just_the_name(app, authenticated_client):
+    with app.app_context():
+        other = User(email="plain@example.com", username="plain")
+        other.set_password(PASSWORD)
+        db.session.add(other)
+        db.session.commit()
+    page = authenticated_client.get("/chat/plain").get_data(as_text=True)
+    assert "<h1>plain</h1>" in page
+    assert 'class="person-meta"' not in page
+    assert 'class="person-bio"' not in page

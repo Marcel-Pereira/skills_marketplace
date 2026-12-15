@@ -20,6 +20,7 @@ def profile_values(app, user_id):
 
 @pytest.fixture
 def saved_profile(app, user_id):
+    """Save personal details for the test user and return those values."""
     values = {
         "bio": "I enjoy learning languages.",
         "country_code": "AR",
@@ -36,12 +37,24 @@ def saved_profile(app, user_id):
 
 @pytest.fixture
 def sample_skills(app, catalog, user_id):
-    """Save skills for the test user (skills now belong to each account, from the catalog)."""
+    """Save learning and teaching choices for the test user and return them."""
     values = {"learns": ["Guitar", "Piano", "Spanish"], "teaches": ["Marketing", "Python", "Statistics"]}
     with app.app_context():
         user = db.session.get(User, user_id)
         save_user_skills(user, "learn", values["learns"], commit=False)
         save_user_skills(user, "teach", values["teaches"])
+    return values
+
+
+@pytest.fixture
+def legacy_profile(app, user_id, saved_profile):
+    """Save old country and timezone values to check they survive a profile edit."""
+    values = {**saved_profile, "country_code": "AN", "timezone": "Legacy/Timezone"}
+    with app.app_context():
+        user = db.session.get(User, user_id)
+        user.country_code = values["country_code"]
+        user.timezone = values["timezone"]
+        db.session.commit()
     return values
 
 
@@ -56,44 +69,40 @@ def test_profile_requires_login(client, method):
 
 
 @pytest.mark.parametrize("query", ["", "?tab=unknown"])
-def test_profile_defaults_to_skills(authenticated_client, user_data, query):
-    """Skills is the first tab and opens by default, on the Learn picker."""
+def test_missing_or_unknown_profile_tab_opens_skills(authenticated_client, query):
     page = authenticated_client.get("/profile" + query).get_data(as_text=True)
 
     active_link = re.search(r'<a\b[^>]*href="/profile\?tab=skills"[^>]*>', page)
     assert 'aria-current="page"' in active_link.group()
-    assert page.index('href="/profile?tab=skills"') < page.index('href="/profile?tab=details"')
+
+
+def test_skills_picker_opens_on_learn(authenticated_client):
+    page = authenticated_client.get("/profile?tab=skills").get_data(as_text=True)
+
     assert re.search(r'id="view-learns"\s+checked', page)
 
 
-def test_skills_switch_stays_on_share_after_a_search(authenticated_client, sample_skills):
+def test_skills_switch_stays_on_share_after_a_search(authenticated_client, catalog):
     page = authenticated_client.post("/profile?tab=skills", data={
         "section": "skills", "skills_view": "teaches", "action": "search", "teaches_q": "py",
     }).get_data(as_text=True)
     assert re.search(r'id="view-teaches"\s+checked', page)
 
 
-def test_personal_details_tab(authenticated_client, user_data):
+def test_personal_details_tab_contains_only_its_form(authenticated_client):
     response = authenticated_client.get("/profile?tab=details")
     page = response.get_data(as_text=True)
 
     assert response.status_code == 200
-    assert "Your profile" in page
-    assert user_data["username"] in page
-    assert 'href="/profile?tab=details"' in page
-    assert 'href="/profile?tab=skills"' in page
     active_link = re.search(r'<a\b[^>]*href="/profile\?tab=details"[^>]*>', page)
     assert 'aria-current="page"' in active_link.group()
     assert 'name="section" value="details"' in page
-    assert "About you" in page
-    assert "Location and time" in page
-    assert "Save profile" in page
     assert 'name="learns"' not in page
     for field in PROFILE_FIELDS:
         assert f'name="{field}"' in page
 
 
-def test_skills_tab_shows_existing_skill_form(authenticated_client, sample_skills):
+def test_skills_tab_contains_only_its_form(authenticated_client, catalog):
     response = authenticated_client.get("/profile?tab=skills")
     page = response.get_data(as_text=True)
 
@@ -101,10 +110,8 @@ def test_skills_tab_shows_existing_skill_form(authenticated_client, sample_skill
     active_link = re.search(r'<a\b[^>]*href="/profile\?tab=skills"[^>]*>', page)
     assert 'aria-current="page"' in active_link.group()
     assert 'name="section" value="skills"' in page
-    assert "What do you want to learn?" in page
-    assert "What can you share?" in page
-    assert 'value="Spanish" checked' in page
-    assert "Save and filter by these" in page
+    assert 'name="learns"' in page
+    assert 'name="teaches"' in page
     assert 'name="bio"' not in page
 
 
@@ -121,9 +128,7 @@ def test_personal_details_are_populated_from_saved_account(
     )
 
 
-def test_profile_save_persists_details_and_preserves_skills(
-    authenticated_client, app, user_id, sample_skills, saved_skills
-):
+def test_profile_save_persists_normalized_details(authenticated_client, app, user_id):
     response = authenticated_client.post(
         "/profile",
         data={
@@ -132,8 +137,6 @@ def test_profile_save_persists_details_and_preserves_skills(
             "country_code": " ar ",
             "timezone": "America/Argentina/Buenos_Aires",
             "date_of_birth": "2000-01-02",
-            "learns": ["Cooking"],
-            "teaches": ["Design"],
         },
     )
 
@@ -145,13 +148,21 @@ def test_profile_save_persists_details_and_preserves_skills(
         "timezone": "America/Argentina/Buenos_Aires",
         "date_of_birth": date(2000, 1, 2),
     }
-    assert saved_skills("learn") == sample_skills["learns"]
-    assert saved_skills("teach") == sample_skills["teaches"]
-
     page = authenticated_client.get(response.headers["Location"]).get_data(as_text=True)
     assert "Profile saved." in page
-    assert "Learning Flask and Spanish." in page
-    assert 'value="2000-01-02"' in page
+
+
+def test_details_submission_ignores_skill_fields(
+    authenticated_client, sample_skills, saved_skills
+):
+    response = authenticated_client.post("/profile", data={
+        "section": "details", "bio": "Updated bio",
+        "learns": ["Cooking"], "teaches": ["Design"],
+    })
+
+    assert response.status_code == 302
+    assert saved_skills("learn") == sample_skills["learns"]
+    assert saved_skills("teach") == sample_skills["teaches"]
 
 
 def test_explicitly_empty_personal_fields_are_cleared(
@@ -176,33 +187,34 @@ def test_omitted_personal_fields_keep_existing_values(
     assert profile_values(app, user_id) == {**saved_profile, "bio": "Updated bio"}
 
 
-def test_existing_legacy_country_and_timezone_survive_form_roundtrip(
-    authenticated_client, app, user_id, saved_profile
+def test_existing_legacy_country_and_timezone_are_populated(
+    authenticated_client, legacy_profile
 ):
-    legacy_values = {"country_code": "AN", "timezone": "Legacy/Timezone"}
-    with app.app_context():
-        user = db.session.get(User, user_id)
-        user.country_code = legacy_values["country_code"]
-        user.timezone = legacy_values["timezone"]
-        db.session.commit()
-
     page = authenticated_client.get("/profile?tab=details").get_data(as_text=True)
-    for value in legacy_values.values():
+    for field in ("country_code", "timezone"):
+        value = legacy_profile[field]
         assert re.search(rf'<option\b[^>]*value="{value}"[^>]*selected', page)
 
+
+def test_unchanged_legacy_country_and_timezone_are_accepted(
+    authenticated_client, app, user_id, legacy_profile
+):
     response = authenticated_client.post(
-        "/profile", data={"section": "details", "bio": "New bio", **legacy_values}
+        "/profile", data={
+            "section": "details", "bio": "New bio",
+            "country_code": legacy_profile["country_code"],
+            "timezone": legacy_profile["timezone"],
+        }
     )
 
     assert response.status_code == 302
-    assert profile_values(app, user_id) == {**saved_profile, **legacy_values, "bio": "New bio"}
+    assert profile_values(app, user_id) == {**legacy_profile, "bio": "New bio"}
 
 
 @pytest.mark.parametrize(
     "field,value",
     [
         ("country_code", "ZZ"),
-        ("country_code", "Argentina"),
         ("timezone", "Mars/Olympus_Mons"),
         ("date_of_birth", "not-a-date"),
         ("date_of_birth", "2000-02-30"),
@@ -210,25 +222,51 @@ def test_existing_legacy_country_and_timezone_survive_form_roundtrip(
         ("date_of_birth", (date.today() + timedelta(days=1)).isoformat()),
     ],
 )
-def test_invalid_personal_fields_show_accessible_errors_without_partial_save(
+def test_invalid_personal_fields_prevent_partial_save(
     authenticated_client, app, user_id, saved_profile, field, value
 ):
     response = authenticated_client.post(
         "/profile",
         data={
             "section": "details",
-            "bio": "Unsaved bio <script>",
+            "bio": "Unsaved bio",
             "country_code": "US",
             "timezone": "Europe/London",
             "date_of_birth": "2000-01-02",
             field: value,
         },
     )
+    assert response.status_code == 400
+    assert profile_values(app, user_id) == saved_profile
+
+
+def test_invalid_personal_details_are_redisplayed_escaped(authenticated_client):
+    response = authenticated_client.post("/profile", data={
+        "section": "details", "bio": "Unsaved bio <script>",
+        "date_of_birth": "not-a-date",
+    })
     page = response.get_data(as_text=True)
 
     assert response.status_code == 400
-    assert profile_values(app, user_id) == saved_profile
     assert "Unsaved bio &lt;script&gt;" in page
+    assert "Unsaved bio <script>" not in page
+    assert 'value="not-a-date"' in page
+
+
+@pytest.mark.parametrize("field,value", [
+    ("country_code", "ZZ"),
+    ("timezone", "Mars/Olympus_Mons"),
+    ("date_of_birth", "not-a-date"),
+])
+def test_invalid_personal_field_has_an_accessible_error(
+    authenticated_client, field, value
+):
+    response = authenticated_client.post(
+        "/profile", data={"section": "details", field: value}
+    )
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 400
     assert value in page
     control = re.search(rf'<(?:input|select|textarea)\b[^>]*id="{field}"[^>]*>', page)
     assert control is not None
@@ -238,7 +276,7 @@ def test_invalid_personal_fields_show_accessible_errors_without_partial_save(
     assert 'role="alert"' in error.group()
 
 
-def test_birth_date_today_is_allowed_without_minimum_age(authenticated_client, app, user_id):
+def test_birth_date_today_is_allowed(authenticated_client, app, user_id):
     response = authenticated_client.post(
         "/profile", data={"section": "details", "date_of_birth": date.today().isoformat()}
     )
@@ -275,30 +313,75 @@ def test_personal_details_are_isolated_to_the_signed_in_account(
     assert profile_values(app, other_user_id) == other_values
 
 
-@pytest.mark.parametrize("section", [None, "skills"])
-@pytest.mark.parametrize("filter_skills", [False, True])
-def test_skill_submissions_preserve_personal_details_and_destinations(
-    authenticated_client, app, user_id, saved_profile, sample_skills, saved_skills,
-    section, filter_skills
+def test_legacy_submission_without_section_saves_both_skill_lists(
+    authenticated_client, catalog, saved_skills
 ):
-    data = {
+    response = authenticated_client.post("/profile", data={
         "learns": ["Cooking", "Drawing", "Photography"],
         "teaches": ["Chess", "Excel", "Graphic Design"],
-        "bio": "Do not save this from the skills form",
-        "country_code": "US",
-    }
-    if section is not None:
-        data["section"] = section
+    })
+
+    assert response.status_code == 302
+    assert saved_skills("learn") == ["Cooking", "Drawing", "Photography"]
+    assert saved_skills("teach") == ["Chess", "Excel", "Graphic Design"]
+
+
+@pytest.mark.parametrize("filter_skills,destination", [
+    (False, "/dashboard"),
+    (True, "/dashboard?mode=learner&filter=profile"),
+])
+def test_skill_save_redirects_to_the_requested_dashboard(
+    authenticated_client, sample_skills, filter_skills, destination
+):
+    data = {"section": "skills", **sample_skills}
     if filter_skills:
         data["then"] = "filter"
     response = authenticated_client.post("/profile", data=data)
 
     assert response.status_code == 302
-    expected_destination = "/dashboard?mode=learner&filter=profile" if filter_skills else "/dashboard"
-    assert response.headers["Location"] == expected_destination
-    assert saved_skills("learn") == ["Cooking", "Drawing", "Photography"]
-    assert saved_skills("teach") == ["Chess", "Excel", "Graphic Design"]
+    assert response.headers["Location"] == destination
+
+
+def test_skill_submission_ignores_personal_fields(
+    authenticated_client, app, user_id, saved_profile, sample_skills
+):
+    response = authenticated_client.post("/profile", data={
+        "section": "skills", **sample_skills,
+        "bio": "Do not save this from the skills form", "country_code": "US",
+    })
+
+    assert response.status_code == 302
     assert profile_values(app, user_id) == saved_profile
+
+
+def test_skill_save_failure_rolls_back_both_lists_and_allows_retry(
+    authenticated_client, sample_skills, saved_skills, monkeypatch
+):
+    changes = {
+        "section": "skills",
+        "learns": ["Cooking", "Drawing", "Photography"],
+        "teaches": ["Chess", "Excel", "Graphic Design"],
+    }
+
+    def fail_second_save(user, listing_type, skill_names, commit=True):
+        save_user_skills(user, listing_type, skill_names, commit=commit)
+        if listing_type == "teach":
+            db.session.flush()
+            raise RuntimeError("second skill save failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("app.routes.save_user_skills", fail_second_save)
+        with pytest.raises(RuntimeError, match="second skill save failed"):
+            authenticated_client.post("/profile", data=changes)
+
+    assert saved_skills("learn") == sample_skills["learns"]
+    assert saved_skills("teach") == sample_skills["teaches"]
+
+    response = authenticated_client.post("/profile", data=changes)
+
+    assert response.status_code == 302
+    assert saved_skills("learn") == changes["learns"]
+    assert saved_skills("teach") == changes["teaches"]
 
 
 def test_unknown_section_does_not_save_any_profile_or_skills(

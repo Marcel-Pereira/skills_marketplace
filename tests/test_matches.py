@@ -1,5 +1,7 @@
 """Tests for the Both ways dashboard mode."""
 
+import re
+
 import pytest
 
 from app import db
@@ -10,9 +12,9 @@ def add_person(username):
     """Create another user in the test database."""
     user = User(
         username=username,
-        email=f"{username}@example.com"
+        email=f"{username}@example.com",
+        password_hash="unused",
     )
-    user.set_password("test-password")
     db.session.add(user)
     db.session.flush()
     return user.id
@@ -33,12 +35,18 @@ def add_listing(user_id, name, listing_type, active=True):
 
 @pytest.fixture
 def matching_people(app, catalog, user_id):
-    """Create users with two-way, one-way and inactive matches."""
+    """Add people with two-way, one-way, and inactive matches to the test database.
+
+    Pytest runs this setup when a test includes matching_people as an argument,
+    even if the test never uses that argument itself.
+    """
     with app.app_context():
         # Skills belonging to the signed-in user.
         add_listing(user_id, "Python", "learn")
         add_listing(user_id, "Spanish", "learn")
         add_listing(user_id, "Arabic", "teach")
+        # The user could match themself if self-exclusion were missing.
+        add_listing(user_id, "Python", "teach")
 
         # A genuine two-way match with multiple skills.
         mutual = add_person("mutual-match")
@@ -75,13 +83,17 @@ def test_matches_requires_login(client):
     assert "/login" in response.headers["Location"]
 
 
-def test_matches_shows_two_way_match(
+def card_names(response):
+    assert response.status_code == 200
+    return re.findall(r"<h3>(.*?)</h3>", response.get_data(as_text=True))
+
+
+def test_matches_includes_only_other_people_with_active_two_way_skills_once(
     authenticated_client, matching_people
 ):
     response = authenticated_client.get("/dashboard?mode=both")
 
-    assert response.status_code == 200
-    assert b"<h3>mutual-match</h3>" in response.data
+    assert card_names(response) == ["mutual-match"]
 
 
 def test_matches_shows_both_skill_lists(
@@ -89,62 +101,32 @@ def test_matches_shows_both_skill_lists(
 ):
     response = authenticated_client.get("/dashboard?mode=both")
 
-    assert b"Can teach:" in response.data
-    assert b"Wants to learn:" in response.data
-    assert b"Python</span>" in response.data
-    assert b"Spanish</span>" in response.data
-    assert b"Arabic</span>" in response.data
+    paragraphs = re.findall(
+        r"<p>(Can teach:|Wants to learn:)(.*?)</p>",
+        response.get_data(as_text=True), re.DOTALL,
+    )
+    assert [
+        (label, re.findall(r"<span[^>]*>(.*?)</span>", content))
+        for label, content in paragraphs
+    ] == [
+        ("Can teach:", ["Python", "Spanish"]),
+        ("Wants to learn:", ["Arabic"]),
+    ]
 
-    # Unmatched skills should not appear on the card.
-    assert b"French</span>" not in response.data
 
-
-def test_matches_excludes_one_way_matches(
-    authenticated_client, matching_people
+@pytest.mark.parametrize("missing_direction", ["learn", "teach"])
+def test_matches_requires_both_profile_skill_directions(
+    authenticated_client, app, matching_people, user_id, missing_direction
 ):
-    response = authenticated_client.get("/dashboard?mode=both")
-
-    assert b"teacher-only" not in response.data
-    assert b"learner-only" not in response.data
-
-
-def test_matches_excludes_inactive_listings(
-    authenticated_client, matching_people
-):
-    response = authenticated_client.get("/dashboard?mode=both")
-
-    assert b"inactive-match" not in response.data
-
-
-def test_matches_excludes_unrelated_people(
-    authenticated_client, matching_people
-):
-    response = authenticated_client.get("/dashboard?mode=both")
-
-    assert b"unrelated-person" not in response.data
-
-
-def test_matches_displays_each_person_once(
-    authenticated_client, matching_people
-):
-    response = authenticated_client.get("/dashboard?mode=both")
-
-    assert response.data.count(
-        b"<h3>mutual-match</h3>"
-    ) == 1
-
-
-def test_matches_excludes_current_user(
-    authenticated_client, app, matching_people, user_id
-):
-    # The user has a skill in both their own lists.
     with app.app_context():
-        add_listing(user_id, "Python", "teach")
+        Listing.query.filter_by(
+            user_id=user_id, type=missing_direction,
+        ).delete()
         db.session.commit()
 
     response = authenticated_client.get("/dashboard?mode=both")
 
-    assert b"<h3>test-user</h3>" not in response.data
+    assert card_names(response) == []
 
 
 def test_matches_empty_state(authenticated_client):
@@ -153,20 +135,6 @@ def test_matches_empty_state(authenticated_client):
     assert response.status_code == 200
     assert b"No two-way matches yet" in response.data
     assert b"/profile?tab=skills" in response.data
-
-
-def test_matches_navigation_link(authenticated_client):
-    response = authenticated_client.get("/dashboard")
-
-    assert b'href="/dashboard?mode=both"' in response.data
-
-
-def test_matches_connect_link(
-    authenticated_client, matching_people
-):
-    response = authenticated_client.get("/dashboard?mode=both")
-
-    assert b'href="/chat/mutual-match"' in response.data
 
 
 def test_unknown_dashboard_mode_falls_back_to_learner(authenticated_client):

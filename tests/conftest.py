@@ -1,3 +1,4 @@
+"""Shared app, database, and sign-in setup for the tests."""
 import pytest
 
 from app import create_app, db
@@ -6,28 +7,41 @@ from app.seed import seed_security_questions, seed_skills
 from lesson_helpers import add_people
 
 
+# Pytest runs a fixture when a test includes its name as an argument.
+# Data setup still happens even if the test never uses that argument itself.
 @pytest.fixture
 def app():
-    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:"})
-    with app.app_context():
-        seed_security_questions()
-    yield app
-    with app.app_context():
-        db.session.remove()
-        db.drop_all()
+    """Make a fresh app and database for each test, then clean them up."""
+    app = create_app({
+        "TESTING": True,
+        "SECRET_KEY": "test-session-secret",
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+    })
+    try:
+        with app.app_context():
+            seed_security_questions()
+        yield app
+    finally:
+        with app.app_context():
+            db.session.remove()
+            db.drop_all()
+            db.engine.dispose()
 
 
 @pytest.fixture
 def catalog(app):
-    """Load the fixed categories and skills. The test database starts empty, and the skill
-    pickers (and the check that drops unknown skills) need the catalog to be there."""
+    """Add the skill catalog so the pickers and matching tests have skills to use.
+
+    Pytest runs this setup when a test includes catalog as an argument,
+    even if the test never uses that argument itself.
+    """
     with app.app_context():
         seed_skills()
 
 
 @pytest.fixture
 def saved_skills(app, user_id):
-    """Read active skill choices saved for the signed-in test user."""
+    """Give the test a helper to read the user's saved skill choices."""
     def read(listing_type):
         with app.app_context():
             listings = Listing.query.filter_by(
@@ -39,11 +53,13 @@ def saved_skills(app, user_id):
 
 @pytest.fixture
 def client(app):
+    """Give the test a browser-like client for the app."""
     return app.test_client()
 
 
 @pytest.fixture
 def user_data(app):
+    """Provide signup and login details for the test user."""
     with app.app_context():
         question_id = db.session.execute(
             db.select(SecurityQuestion.id).order_by(SecurityQuestion.id)
@@ -62,6 +78,7 @@ def user_data(app):
 
 @pytest.fixture
 def user_id(app, user_data):
+    """Save a test user and return their database ID."""
     with app.app_context():
         user = User(email=user_data["email"], username=user_data["username"])
         user.set_password(user_data["password"])
@@ -72,12 +89,13 @@ def user_id(app, user_data):
 
 @pytest.fixture
 def people(app, user_id):
-    """The signed-in test user plus a teacher and an outsider (see lesson_helpers.add_people)."""
+    """Add a teacher and an outsider for lesson and chat tests, and return their IDs."""
     return add_people(app, user_id)
 
 
 @pytest.fixture
 def authenticated_client(client, user_id, user_data):
+    """Sign in the test user and return their client."""
     response = client.post(
         "/login",
         data={"username": user_data["username"], "password": user_data["password"]},
